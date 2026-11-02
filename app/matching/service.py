@@ -54,6 +54,24 @@ async def backfill(sessions: SessionFactory) -> int:
     return matched
 
 
+async def rebuild_for_user(db: AsyncSession, *, user_id: UUID) -> bool:
+    """Replace one user's derived feed with a fresh score of current opportunities.
+
+    This deliberately stays in the intelligence service: the API can request a
+    rebuild but never reads or writes profile snapshots or match rows itself.
+    """
+    profile = await db.get(Profile, user_id)
+    if profile is None:
+        return False
+    now = await db_clock(db)
+    await repository.delete_for_user(db, user_id=user_id)
+    recent = await opportunities_repository.recent_current(db, since=now - BACKFILL_WINDOW)
+    await _match_user(db, profile, recent, now)
+    await profiles_repository.mark_matched(db, user_id=user_id, at=now)
+    await db.commit()
+    return True
+
+
 async def list_matches(db: AsyncSession, *, cursor: str | None, limit: int) -> MatchPage:
     after = pagination.decode(cursor) if cursor else None
     rows = await repository.page(db, after=after, limit=limit)
