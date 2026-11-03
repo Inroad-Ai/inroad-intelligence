@@ -18,6 +18,7 @@ from app.core.redis import shutdown_redis_pool, startup_redis_pool
 from app.core.security.service_auth import install_service_auth
 from app.core.security.service_auth_keys import build_binding
 from app.core.settings import settings
+from app.core.telemetry import capture_exception, init_observability
 from app.health.router import router as health_router
 from app.matching.router import router as matching_router
 from app.profiles.router import router as profiles_router
@@ -37,6 +38,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
 
 
 def create_app() -> FastAPI:
+    init_observability()
     app = FastAPI(
         title="Inroad Intelligence",
         description="Scores public opportunities against opted-in users' profiles.",
@@ -74,6 +76,7 @@ def create_app() -> FastAPI:
     @app.exception_handler(Exception)
     async def handle_unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
         logger.error("unhandled_exception", extra={"extra_fields": exception_fields(exc)})
+        capture_exception(exc)
         return JSONResponse(
             status_code=500, content=error_body("internal_error", "An unexpected error occurred")
         )
