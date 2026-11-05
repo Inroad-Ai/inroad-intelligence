@@ -39,6 +39,8 @@ class ServiceScope(StrEnum):
     PROFILES_WRITE = "profiles:write"
     MATCHES_READ = "matches:read"
     FEEDBACK_WRITE = "feedback:write"
+    RATINGS_WRITE = "ratings:write"
+    PREFERENCES_READ = "preferences:read"
 
 
 class InvalidServiceTokenError(Exception):
