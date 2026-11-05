@@ -29,6 +29,8 @@ async def test_without_configured_keys_every_route_is_unavailable(api_client):
         ("GET", "/v1/matches", "profiles:write"),
         ("DELETE", f"/v1/profiles/{uuid.uuid4()}", "matches:read"),
         ("POST", "/v1/feedback", "matches:read"),
+        ("PUT", f"/v1/ratings/{uuid.uuid4()}", "preferences:read"),
+        ("GET", f"/v1/preferences/{uuid.uuid4()}", "ratings:write"),
     ],
 )
 async def test_each_route_needs_its_own_scope(api_client, method, path, scope):

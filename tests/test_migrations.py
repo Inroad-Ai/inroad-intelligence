@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.models import Base
 
-TABLES = {"profiles", "opportunities", "matches", "feedback", "feed_cursors"}
+TABLES = {"profiles", "opportunities", "matches", "feedback", "feed_cursors", "ratings"}
 
 
 async def _query(url: str, sql: str) -> list[Any]:
@@ -51,7 +51,8 @@ async def test_every_table_lives_in_intel_only(test_database_url):
     rows = await _query(
         test_database_url,
         "SELECT schemaname, tablename FROM pg_tables WHERE tablename IN "
-        "('profiles', 'opportunities', 'matches', 'feedback', 'feed_cursors', 'alembic_version')",
+        "('profiles', 'opportunities', 'matches', 'feedback', 'feed_cursors', 'ratings', "
+        "'alembic_version')",
     )
     assert {schema for schema, _ in rows} == {"intel"}
     assert {table for _, table in rows} == TABLES | {"alembic_version"}
