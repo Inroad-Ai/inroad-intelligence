@@ -16,6 +16,8 @@ SNAPSHOT = {
     "location": "Berlin, Germany",
     "work_preference": ["remote", "hybrid"],
     "followed_domains": ["Acme.com"],
+    "years_experience": 3.6,
+    "excluded_countries": ["IN"],
 }
 
 
@@ -29,6 +31,8 @@ async def test_a_snapshot_is_stored_cleaned_and_queued_for_scoring(api_client, d
     assert row.skills == ["Python", "Postgres"]
     assert (row.location, row.work_preference) == ("Berlin, Germany", ["hybrid", "remote"])
     assert row.followed_domains == ["acme.com"]
+    assert row.years_experience == 3.6
+    assert row.excluded_countries == ["IN"]
     assert row.matched_at is None
 
 
@@ -37,6 +41,19 @@ async def test_anything_beyond_the_snapshot_is_refused_without_echoing_it(api_cl
     response = await api_client.put(f"/v1/profiles/{uuid.uuid4()}", json=body)
     assert response.status_code == 422
     assert "Jane Doe" not in response.text
+
+
+async def test_years_of_experience_are_optional(api_client, db_session):
+    user_id = uuid.uuid4()
+    body = {k: v for k, v in SNAPSHOT.items() if k != "years_experience"}
+    assert (await api_client.put(f"/v1/profiles/{user_id}", json=body)).status_code == 204
+    row = await db_session.get(Profile, user_id)
+    assert row is not None and row.years_experience is None
+
+
+async def test_an_excluded_country_must_be_an_iso_code(api_client):
+    body = {**SNAPSHOT, "excluded_countries": ["India"]}
+    assert (await api_client.put(f"/v1/profiles/{uuid.uuid4()}", json=body)).status_code == 422
 
 
 async def test_an_overlong_item_is_refused(api_client):

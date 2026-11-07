@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Text, func, text
+from sqlalchemy import DateTime, Float, Text, func, text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,6 +29,10 @@ class Profile(Base):
         ARRAY(Text), nullable=False, server_default=text("'{}'")
     )
     followed_domains: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'")
+    )
+    years_experience: Mapped[float | None] = mapped_column(Float, nullable=True)
+    excluded_countries: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'")
     )
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

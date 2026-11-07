@@ -24,8 +24,8 @@ async def test_new_opportunities_become_matches_best_first_within_the_daily_cap(
     user = await opted_in(db_session)
     ids = await store(
         db_session,
-        opportunity("Acme | Backend Engineer | Remote", excerpt="Python"),  # 1.0
-        opportunity("Acme | Backend Engineer | Remote"),  # 0.75
+        opportunity("Acme | Backend Engineer | Remote", excerpt="Python"),  # 0.7583
+        opportunity("Acme | Backend Engineer | Remote"),  # 0.675
         opportunity("Acme | Backend Engineer | Remote"),
         opportunity("Acme | Backend Engineer | Remote"),
         opportunity("Acme | Backend Engineer | Onsite"),  # remote-only user: never
@@ -35,7 +35,7 @@ async def test_new_opportunities_become_matches_best_first_within_the_daily_cap(
 
     found = await matches_of(db_session, user)
     assert added == len(found) == DAILY_CAP
-    assert max(m.score for m in found) == pytest.approx(0.6 + 0.25 / 3 + 0.15, abs=1e-4)
+    assert max(m.score for m in found) == pytest.approx(0.6 + 0.25 / 3 + 0.075, abs=1e-4)
     assert all(m.reasons[0] == "You target Backend Engineer" for m in found)
 
 
