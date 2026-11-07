@@ -21,6 +21,8 @@ async def put_profile(db: AsyncSession, *, user_id: UUID, body: ProfileIn) -> No
         location=(body.location or "").strip() or None,
         work_preference=frozenset(p.value for p in body.work_preference),
         followed_domains=frozenset(d.lower() for d in _clean(body.followed_domains)),
+        years_experience=body.years_experience,
+        excluded_countries=frozenset(body.excluded_countries),
     )
     await repository.upsert(db, user_id=user_id, snapshot=snapshot, now=await db_clock(db))
     await db.commit()

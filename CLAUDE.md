@@ -24,8 +24,13 @@ them (`docs/proposals/match-ratings-2026-11-05.md` in inroad-docs).
 
 - **Profile snapshots** (`intel.profiles`): the minimum `inroad-api` pushes
   for an opted-in user - target roles, skills, location, work preference,
-  saved company domains. Nothing else: no resume text, work history, name or
-  contact details. A snapshot exists only while the user is opted in.
+  saved company domains, years worked (a number inroad-api works out) and
+  the country codes the user left out.
+  Nothing else: no resume text, work history, name or contact details.
+  A hiring match must pass `app/matching/fit.py` (role family and stack,
+  level for the years, where the remote work is open), the same rules as
+  inroad-api's `match_fit`; change both together. A snapshot exists only
+  while the user is opted in.
 - **Opportunities** (`intel.opportunities`): a copy of sourcing's public
   signal fields, keyed by `signal_id`.
 - **Matches and feedback** (`intel.matches`, `intel.feedback`): one match per

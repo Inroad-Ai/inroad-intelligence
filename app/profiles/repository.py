@@ -27,6 +27,8 @@ async def upsert(
         "location": snapshot.location,
         "work_preference": sorted(snapshot.work_preference),
         "followed_domains": sorted(snapshot.followed_domains),
+        "years_experience": snapshot.years_experience,
+        "excluded_countries": sorted(snapshot.excluded_countries),
         "updated_at": now,
         "matched_at": None,
     }
@@ -61,4 +63,6 @@ def snapshot_of(row: Profile) -> ProfileSnapshot:
         location=row.location,
         work_preference=frozenset(row.work_preference),
         followed_domains=frozenset(row.followed_domains),
+        years_experience=row.years_experience,
+        excluded_countries=frozenset(row.excluded_countries),
     )
