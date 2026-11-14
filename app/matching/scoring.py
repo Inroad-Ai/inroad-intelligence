@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from app.matching import fit
 from app.matching.constants import HIRING, MatchKind
+from app.matching.intent import Intent
 
 ROLE_FIT_MIN = 0.5
 SCORE_MIN = 0.5
@@ -89,6 +90,21 @@ def score(opportunity: OpportunityText, profile: ProfileSnapshot) -> MatchScore 
     if opportunity.signal_type != HIRING:
         return None
     return _hiring_fit(opportunity, profile)
+
+
+# A hiring alert ranks by how well the post fits the person, then by how
+# strongly the company's evidence says it is hiring (a funded company first).
+_FIT_SHARE, _INTENT_SHARE = 0.7, 0.3
+
+
+def with_intent(match: MatchScore, intent: Intent) -> MatchScore:
+    """The match ranked with its company's hiring intent, and that evidence
+    added to its reasons. A saved company's match keeps its score."""
+    value = match.score
+    if match.kind is MatchKind.HIRING_FIT:
+        value = round(min(_FIT_SHARE * match.score + _INTENT_SHARE * intent.value, 1.0), 4)
+    # The match already is the hiring post; its other evidence is news.
+    return MatchScore(match.kind, value, match.reasons + intent.reasons_besides(HIRING))
 
 
 def _hiring_fit(opportunity: OpportunityText, profile: ProfileSnapshot) -> MatchScore | None:

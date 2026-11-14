@@ -102,6 +102,9 @@ _COMPATIBLE = {
 }
 _GENERIC_SOFTWARE = {"frontend", "backend", "fullstack", "data_engineering", "devops"}
 _GENERIC_TARGET_TAKES = {"frontend", "backend", "fullstack"}
+_MANAGES = re.compile(
+    r"\b(engineering|software|development|data|design|team)\s+manager\b|\bmanager,", re.I
+)
 _HEADS = re.compile(
     r"\b(engineer|developer|analyst|scientist|designer|manager|architect|programmer)\b", re.I
 )
@@ -124,6 +127,10 @@ def role_ok(title: str, target_roles: tuple[str, ...], skills: tuple[str, ...]) 
     """A title naming another family ("Android"), or a stack none of the
     person's skills cover ("PHP"), is a different job however many words it
     shares with a target role. Several roles in one post: any one may fit."""
+    # Managing people is a different job from doing the work; same rule as
+    # inroad-api's match_fit.
+    if _MANAGES.search(title) and not any(_MANAGES.search(role) for role in target_roles):
+        return False
     stack = {match.lower() for match in _STACK.findall(title)}
     known = " ".join(skills).lower()
     if (

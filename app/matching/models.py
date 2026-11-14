@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
@@ -14,7 +15,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.models import Base, in_list
@@ -26,7 +27,10 @@ FEEDBACK_ACTIONS = tuple(action.value for action in FeedbackAction)
 
 class Match(Base):
     """One opportunity chosen for one user, with why. At most one per
-    (user, signal); inroad-api reads them in (created_at, id) order."""
+    (user, signal); inroad-api reads them in (created_at, id) order.
+    `intent` is how strongly the company's recent evidence says it is hiring
+    (app/matching/intent.py) and `evidence` that evidence, newest first:
+    the alert is about the company, the signal is its lead item."""
 
     __tablename__ = "matches"
 
@@ -45,6 +49,10 @@ class Match(Base):
     reasons: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'")
     )
+    intent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -52,6 +60,9 @@ class Match(Base):
     __table_args__ = (
         CheckConstraint(in_list("kind", MATCH_KINDS), name="matches_kind_check"),
         CheckConstraint("score >= 0 AND score <= 1", name="matches_score_check"),
+        CheckConstraint(
+            "intent IS NULL OR (intent >= 0 AND intent <= 1)", name="matches_intent_check"
+        ),
         UniqueConstraint("user_id", "signal_id", name="matches_user_signal_key"),
         # Caps: a user's matches today, and per company over 30 days.
         Index("matches_user_created_idx", "user_id", "created_at"),

@@ -47,7 +47,14 @@ async def matched_signals(db: AsyncSession, *, user_id: UUID) -> set[UUID]:
 
 
 async def add(
-    db: AsyncSession, *, user_id: UUID, signal_id: UUID, domain: str, match: MatchScore
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    signal_id: UUID,
+    domain: str,
+    match: MatchScore,
+    intent: float | None = None,
+    evidence: list[dict[str, Any]] | None = None,
 ) -> UUID | None:
     """None when the user already has this opportunity."""
     statement = (
@@ -59,6 +66,8 @@ async def add(
             kind=match.kind.value,
             score=match.score,
             reasons=list(match.reasons),
+            intent=intent,
+            evidence=evidence or [],
         )
         .on_conflict_do_nothing(constraint="matches_user_signal_key")
         .returning(Match.id)
@@ -80,6 +89,8 @@ async def page(
         Match.kind,
         Match.score,
         Match.reasons,
+        Match.intent,
+        Match.evidence,
         Match.created_at,
         Opportunity.signal_type,
         Opportunity.provider,

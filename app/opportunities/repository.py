@@ -54,6 +54,22 @@ async def recent_current(db: AsyncSession, *, since: datetime) -> Sequence[Oppor
     return (await db.execute(query)).scalars().all()
 
 
+async def for_domains(
+    db: AsyncSession, domains: Iterable[str], *, since: datetime
+) -> Sequence[Opportunity]:
+    """Every opportunity about these companies observed since `since`,
+    current or not: evidence fades by its own date (matching/intent.py)."""
+    wanted = sorted(set(domains))
+    if not wanted:
+        return []
+    query = (
+        select(Opportunity)
+        .where(Opportunity.domain.in_(wanted), Opportunity.observed_at >= since)
+        .order_by(Opportunity.domain, Opportunity.observed_at.desc())
+    )
+    return (await db.execute(query)).scalars().all()
+
+
 def text_of(row: Opportunity) -> OpportunityText:
     return OpportunityText(
         domain=row.domain, signal_type=row.signal_type, title=row.title, excerpt=row.excerpt
