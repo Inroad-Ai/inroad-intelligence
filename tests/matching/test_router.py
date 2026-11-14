@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 
@@ -31,7 +32,9 @@ async def test_matches_page_by_cursor_and_resume_exactly(api_client, db_session)
     assert {item["user_id"] for item in ours} == {str(u) for u in users}
     assert ours[0]["reasons"] == ["You target Backend Engineer"]
     assert ours[0]["provider"] == "hn_hiring" and ours[0]["kind"] == "hiring_fit"
-    assert ours[0]["event_start"] == "2026-10-01"
+    assert ours[0]["event_start"] == datetime.now(UTC).date().isoformat()
+    # A match made before intent was scored still reads, with no evidence.
+    assert all("intent" in item and isinstance(item["evidence"], list) for item in ours)
 
 
 async def test_a_bad_cursor_is_rejected(api_client):

@@ -11,6 +11,8 @@ COMPANY_COOLDOWN = timedelta(days=30)
 # A new profile is scored against what is still current: the hiring window.
 BACKFILL_WINDOW = timedelta(days=45)
 MAX_PAGE_SIZE = 200
+# Evidence kept on a match, newest first.
+MAX_EVIDENCE = 6
 
 
 class MatchKind(StrEnum):

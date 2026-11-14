@@ -35,7 +35,9 @@ async def test_new_opportunities_become_matches_best_first_within_the_daily_cap(
 
     found = await matches_of(db_session, user)
     assert added == len(found) == DAILY_CAP
-    assert max(m.score for m in found) == pytest.approx(0.6 + 0.25 / 3 + 0.075, abs=1e-4)
+    # Fit 0.7583, ranked with the company's intent: a hiring post this week, 0.7.
+    assert max(m.score for m in found) == pytest.approx(0.7 * 0.7583 + 0.3 * 0.7, abs=1e-4)
+    assert all(m.intent == pytest.approx(0.7) for m in found)
     assert all(m.reasons[0] == "You target Backend Engineer" for m in found)
 
 
@@ -88,3 +90,24 @@ async def test_a_new_profile_is_scored_against_recent_opportunities_once(db_sess
     assert [m.domain for m in await matches_of(db_session, user)] == ["recent.com"]
     profile = await profiles_repository.needing_backfill(db_session)
     assert user not in {p.user_id for p in profile}
+
+
+async def test_a_funded_company_ranks_first_and_its_evidence_is_kept(db_session):
+    user = await opted_in(db_session)
+    funded, plain = "funded-co.com", "plain-co.com"
+    ids = await store(
+        db_session,
+        opportunity("Funded | Backend Engineer | Remote", domain=funded),
+        opportunity("Plain | Backend Engineer | Remote", domain=plain),
+        opportunity("Funded raises a $12M Series A", domain=funded, signal_type="funding"),
+    )
+
+    await service.match_new(savepoint_sessions(db_session), ids)
+
+    found = sorted(await matches_of(db_session, user), key=lambda m: -m.score)
+    assert [m.domain for m in found] == [funded, plain]
+    lead = found[0]
+    assert lead.intent == pytest.approx(1 - 0.3 * 0.4)
+    assert lead.reasons[-1] == "Raised funding (this week)"
+    assert {row["signal_type"] for row in lead.evidence} == {"hiring_announcement", "funding"}
+    assert found[1].intent == pytest.approx(0.7) and len(found[1].evidence) == 1
