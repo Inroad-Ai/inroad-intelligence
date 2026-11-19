@@ -4,7 +4,7 @@ feed has been read. No user data."""
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -46,9 +46,15 @@ async def by_ids(db: AsyncSession, ids: Sequence[UUID]) -> Sequence[Opportunity]
 
 
 async def recent_current(db: AsyncSession, *, since: datetime) -> Sequence[Opportunity]:
+    """Current opportunities whose event fell on or after `since`'s UTC day.
+    By event date, since the stored `is_current` goes stale. Relies on
+    sourcing's shortest window (45 days) matching BACKFILL_WINDOW."""
     query = (
         select(Opportunity)
-        .where(Opportunity.is_current.is_(True), Opportunity.observed_at >= since)
+        .where(
+            Opportunity.is_current.is_(True),
+            Opportunity.event_start >= since.astimezone(UTC).date(),
+        )
         .order_by(Opportunity.observed_at, Opportunity.signal_id)
     )
     return (await db.execute(query)).scalars().all()

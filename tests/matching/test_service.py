@@ -77,10 +77,11 @@ async def test_opportunities_that_are_not_current_are_never_matched(db_session):
 
 async def test_a_new_profile_is_scored_against_recent_opportunities_once(db_session):
     sessions = savepoint_sessions(db_session)
+    long_ago = datetime.now(UTC) - timedelta(days=60)
     await store(
         db_session,
         opportunity(domain="recent.com"),
-        opportunity(domain="old.com", observed_at=datetime.now(UTC) - timedelta(days=60)),
+        opportunity(domain="old.com", observed_at=long_ago, event_start=long_ago.date()),
     )
     user = await opted_in(db_session)
 
@@ -90,6 +91,22 @@ async def test_a_new_profile_is_scored_against_recent_opportunities_once(db_sess
     assert [m.domain for m in await matches_of(db_session, user)] == ["recent.com"]
     profile = await profiles_repository.needing_backfill(db_session)
     assert user not in {p.user_id for p in profile}
+
+
+async def test_a_post_read_today_about_an_old_event_is_not_backfilled(db_session):
+    # Sourcing said current when it was read; what counts is when it happened.
+    sessions = savepoint_sessions(db_session)
+    posted = (datetime.now(UTC) - timedelta(days=60)).date()
+    await store(
+        db_session,
+        opportunity(domain="fresh.com"),
+        opportunity(domain="stale.com", event_start=posted),  # read today
+    )
+    user = await opted_in(db_session)
+
+    await service.backfill(sessions)
+
+    assert [m.domain for m in await matches_of(db_session, user)] == ["fresh.com"]
 
 
 async def test_a_funded_company_ranks_first_and_its_evidence_is_kept(db_session):
