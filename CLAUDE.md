@@ -137,7 +137,10 @@ Validation errors never echo the request body: a snapshot is user data.
   configures its own logging.
 - `ingest_and_match` does nothing unless `OPPORTUNITY_MATCHING_ENABLED=true`.
   Ingest is idempotent by `signal_id` and re-reads a 15-minute lookback;
-  matching is idempotent by (user, signal).
+  matching is idempotent by (user, signal). Matching scores the
+  opportunities with no `scored_at`, `PENDING_BATCH` per run, oldest first,
+  and sets `scored_at` in the same commit as their matches, so a run that
+  fails before committing leaves them for the next run.
 
 ## Secrets
 

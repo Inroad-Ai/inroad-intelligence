@@ -60,6 +60,18 @@ async def test_the_job_reads_the_feed_and_matches_opted_in_users(db_session, mon
     assert len(await matches_of(db_session, user)) == 1
 
 
+async def test_the_job_scores_what_a_failed_run_left_behind(db_session, monkeypatch, enabled):
+    user = await opted_in(db_session)
+    await matching.backfill(savepoint_sessions(db_session))  # nothing yet to backfill
+    await store(db_session, opportunity())  # read by a run that failed before matching
+    install(monkeypatch, FakeFeed([], signed=True))  # nothing new this time
+
+    report = await job.ingest_and_match({})
+
+    assert (report["ingested"], report["matched"]) == (0, 1)
+    assert len(await matches_of(db_session, user)) == 1
+
+
 async def test_a_feed_failure_still_backfills_new_profiles(db_session, monkeypatch, enabled):
     await store(db_session, opportunity())
     user = await opted_in(db_session)

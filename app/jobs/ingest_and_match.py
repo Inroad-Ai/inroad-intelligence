@@ -44,9 +44,12 @@ async def ingest_and_match(ctx: dict[str, Any]) -> dict[str, Any]:
     try:
         new = await ingest(_sessions, client)
         report["ingested"] = len(new)
-        report["matched"] = await matching.match_new(_sessions, new)
+        # Everything not yet scored: this run's new opportunities and any a
+        # failed run left behind.
+        report["matched"] = await matching.match_pending(_sessions)
     except SourcingFeedError as exc:
-        # Nothing new this run; profiles still get their backfill below.
+        # No matching this run; what is waiting is scored by the next run
+        # that reads the feed. Profiles still get their backfill below.
         report["feed_error"] = str(exc)
     finally:
         await client.aclose()

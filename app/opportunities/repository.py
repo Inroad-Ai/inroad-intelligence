@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, literal_column, or_, select
+from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,11 +38,28 @@ async def upsert(db: AsyncSession, rows: Iterable[dict[str, Any]]) -> list[UUID]
     return new
 
 
-async def by_ids(db: AsyncSession, ids: Sequence[UUID]) -> Sequence[Opportunity]:
-    if not ids:
-        return []
-    query = select(Opportunity).where(Opportunity.signal_id.in_(ids))
+async def unscored(db: AsyncSession, *, limit: int) -> Sequence[Opportunity]:
+    """Opportunities not yet scored against the opted-in users, oldest
+    first: the ones a run that failed before committing left behind, and
+    the ones read since."""
+    query = (
+        select(Opportunity)
+        .where(Opportunity.scored_at.is_(None))
+        .order_by(Opportunity.observed_at, Opportunity.signal_id)
+        .limit(limit)
+    )
     return (await db.execute(query)).scalars().all()
+
+
+async def mark_scored(db: AsyncSession, ids: Sequence[UUID], *, at: datetime) -> None:
+    """Commit this with the matches it produced, never apart from them."""
+    if not ids:
+        return
+    await db.execute(
+        update(Opportunity)
+        .where(Opportunity.signal_id.in_(ids), Opportunity.scored_at.is_(None))
+        .values(scored_at=at)
+    )
 
 
 async def recent_current(db: AsyncSession, *, since: datetime) -> Sequence[Opportunity]:

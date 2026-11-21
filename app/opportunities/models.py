@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Index, Text, func
+from sqlalchemy import Boolean, Date, DateTime, Index, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -13,7 +13,10 @@ from app.core.models import Base
 class Opportunity(Base):
     """A public signal from inroad-sourcing's feed, kept as read. No user
     data. `observed_at` is when sourcing wrote it; `is_current` is
-    sourcing's assessment when it was read."""
+    sourcing's assessment when it was read. `scored_at` is when it was
+    scored against the opted-in users: empty until then, and set in the same
+    commit as its matches, so a run that fails before committing leaves it
+    for the next run."""
 
     __tablename__ = "opportunities"
 
@@ -31,10 +34,18 @@ class Opportunity(Base):
     ingested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (
         # A new profile is scored against recent current opportunities.
         Index("opportunities_observed_idx", "observed_at"),
+        # The few waiting to be scored, oldest first.
+        Index(
+            "opportunities_unscored_idx",
+            "observed_at",
+            "signal_id",
+            postgresql_where=text("scored_at IS NULL"),
+        ),
     )
 
 

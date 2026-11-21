@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
-from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +16,13 @@ from app.core import pagination
 from app.core.database import SessionFactory, db_clock
 from app.core.errors import AppError
 from app.matching import repository
-from app.matching.constants import BACKFILL_WINDOW, COMPANY_COOLDOWN, DAILY_CAP, MAX_EVIDENCE
+from app.matching.constants import (
+    BACKFILL_WINDOW,
+    COMPANY_COOLDOWN,
+    DAILY_CAP,
+    MAX_EVIDENCE,
+    PENDING_BATCH,
+)
 from app.matching.intent import MAX_AGE_DAYS, NO_INTENT, Evidence, intent
 from app.matching.schemas import FeedbackIn, MatchOut, MatchPage
 from app.matching.scoring import MatchScore, score, with_intent
@@ -27,17 +32,24 @@ from app.profiles import repository as profiles_repository
 from app.profiles.models import Profile
 
 
-async def match_new(sessions: SessionFactory, signal_ids: Sequence[UUID]) -> int:
-    """Scores newly read opportunities against every opted-in user."""
-    if not signal_ids:
-        return 0
+async def match_pending(sessions: SessionFactory) -> int:
+    """Scores up to PENDING_BATCH opportunities not yet scored against every
+    opted-in user, oldest first. They are marked scored in the same commit
+    as their matches: a run that fails or times out before committing saves
+    neither, and the next run scores the same opportunities again instead
+    of losing them. Repeating is safe, as matches are unique per (user,
+    signal). One run at a time (the cron's fixed job id), so two runs never
+    score the same batch."""
     async with sessions() as db:
         now = await db_clock(db)
-        opportunities = await opportunities_repository.by_ids(db, signal_ids)
-        fresh = [o for o in opportunities if o.is_current]
+        pending = await opportunities_repository.unscored(db, limit=PENDING_BATCH)
+        if not pending:
+            return 0
+        fresh = [o for o in pending if o.is_current]
         matched = 0
         for profile in await profiles_repository.all_profiles(db):
             matched += await _match_user(db, profile, fresh, now)
+        await opportunities_repository.mark_scored(db, [o.signal_id for o in pending], at=now)
         await db.commit()
     return matched
 
