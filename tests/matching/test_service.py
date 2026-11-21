@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.matching import repository, service
 from app.matching.constants import DAILY_CAP, FeedbackAction
@@ -190,3 +190,36 @@ async def test_a_backlog_is_scored_in_batches_oldest_first(db_session, monkeypat
     await service.match_pending(sessions)
     await service.match_pending(sessions)
     assert await unscored_count(db_session) == 0
+
+
+async def queries_to_match_pending(db, sessions) -> int:  # type: ignore[no-untyped-def]
+    count = 0
+
+    def counted(*_args, **_kwargs) -> None:  # type: ignore[no-untyped-def]
+        nonlocal count
+        count += 1
+
+    engine = db.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", counted)
+    try:
+        await service.match_pending(sessions)
+    finally:
+        event.remove(engine, "before_cursor_execute", counted)
+    return count
+
+
+async def test_the_queries_per_run_do_not_grow_with_the_number_of_users(db_session):
+    sessions = savepoint_sessions(db_session)
+    # Jobs no profile fits, so no matches are written: only the lookups count.
+    designers = [opportunity("Acme | Product Designer | Remote") for _ in range(3)]
+
+    await opted_in(db_session)
+    await store(db_session, *designers)
+    one_user = await queries_to_match_pending(db_session, sessions)
+
+    for _ in range(9):
+        await opted_in(db_session)
+    await store(db_session, *(opportunity("Acme | Product Designer | Remote") for _ in range(3)))
+    ten_users = await queries_to_match_pending(db_session, sessions)
+
+    assert ten_users == one_user

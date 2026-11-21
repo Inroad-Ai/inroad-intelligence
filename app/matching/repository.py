@@ -1,9 +1,12 @@
 """Matches, feedback and the facts the caps need. Every query that names a
 user filters by user_id: that filter is the authorization boundary. page is
-the match feed inroad-api reads, a deliberate cross-user read."""
+the match feed inroad-api reads, a deliberate cross-user read. The cap facts
+are read for a list of users at once, filtered by those ids, so a scoring
+run costs the same few queries whatever the number of users."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -18,32 +21,60 @@ from app.matching.scoring import MatchScore
 from app.opportunities.models import Opportunity
 
 
-async def count_since(db: AsyncSession, *, user_id: UUID, since: datetime) -> int:
-    query = select(func.count()).where(Match.user_id == user_id, Match.created_at >= since)
-    return int(await db.scalar(query) or 0)
-
-
-async def domains_since(db: AsyncSession, *, user_id: UUID, since: datetime) -> set[str]:
-    query = select(Match.domain).where(Match.user_id == user_id, Match.created_at >= since)
-    return set((await db.execute(query)).scalars())
-
-
-async def dismissed_domains(db: AsyncSession, *, user_id: UUID) -> set[str]:
+async def counts_since(
+    db: AsyncSession, *, user_ids: Sequence[UUID], since: datetime
+) -> dict[UUID, int]:
+    """Matches each user got since `since`; a user with none is absent."""
+    if not user_ids:
+        return {}
     query = (
-        select(Match.domain)
+        select(Match.user_id, func.count())
+        .where(Match.user_id.in_(user_ids), Match.created_at >= since)
+        .group_by(Match.user_id)
+    )
+    return {user_id: int(count) for user_id, count in await db.execute(query)}
+
+
+async def domains_since(
+    db: AsyncSession, *, user_ids: Sequence[UUID], since: datetime
+) -> dict[UUID, set[str]]:
+    query = select(Match.user_id, Match.domain).where(
+        Match.user_id.in_(user_ids), Match.created_at >= since
+    )
+    return _grouped(await db.execute(query)) if user_ids else {}
+
+
+async def dismissed_domains(db: AsyncSession, *, user_ids: Sequence[UUID]) -> dict[UUID, set[str]]:
+    query = (
+        select(Match.user_id, Match.domain)
         .join(Feedback, Feedback.match_id == Match.id)
         .where(
-            Match.user_id == user_id,
-            Feedback.user_id == user_id,
+            Match.user_id.in_(user_ids),
+            Feedback.user_id == Match.user_id,
             Feedback.action == FeedbackAction.DISMISSED.value,
         )
     )
-    return set((await db.execute(query)).scalars())
+    return _grouped(await db.execute(query)) if user_ids else {}
 
 
-async def matched_signals(db: AsyncSession, *, user_id: UUID) -> set[UUID]:
-    query = select(Match.signal_id).where(Match.user_id == user_id)
-    return set((await db.execute(query)).scalars())
+async def matched_signals(
+    db: AsyncSession, *, user_ids: Sequence[UUID], signal_ids: Sequence[UUID]
+) -> dict[UUID, set[UUID]]:
+    """Which of these signals each user already has: only the ones being
+    scored, not every match a user ever had."""
+    if not user_ids or not signal_ids:
+        return {}
+    query = select(Match.user_id, Match.signal_id).where(
+        Match.user_id.in_(user_ids), Match.signal_id.in_(signal_ids)
+    )
+    return _grouped(await db.execute(query))
+
+
+def _grouped(rows: Iterable[Any]) -> dict[UUID, set[Any]]:
+    grouped: dict[UUID, set[Any]] = {}
+    for user_id, value in rows:
+        grouped.setdefault(user_id, set()).add(value)
+    return grouped
 
 
 async def add(

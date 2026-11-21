@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +24,7 @@ from app.matching.constants import (
     MAX_EVIDENCE,
     PENDING_BATCH,
 )
-from app.matching.intent import MAX_AGE_DAYS, NO_INTENT, Evidence, intent
+from app.matching.intent import MAX_AGE_DAYS, NO_INTENT, Evidence, Intent, intent
 from app.matching.schemas import FeedbackIn, MatchOut, MatchPage
 from app.matching.scoring import MatchScore, score, with_intent
 from app.opportunities import repository as opportunities_repository
@@ -46,9 +47,8 @@ async def match_pending(sessions: SessionFactory) -> int:
         if not pending:
             return 0
         fresh = [o for o in pending if o.is_current]
-        matched = 0
-        for profile in await profiles_repository.all_profiles(db):
-            matched += await _match_user(db, profile, fresh, now)
+        profiles = await profiles_repository.all_profiles(db)
+        matched = await _match_users(db, profiles, fresh, now)
         await opportunities_repository.mark_scored(db, [o.signal_id for o in pending], at=now)
         await db.commit()
     return matched
@@ -60,9 +60,9 @@ async def backfill(sessions: SessionFactory) -> int:
     async with sessions() as db:
         now = await db_clock(db)
         recent = await opportunities_repository.recent_current(db, since=now - BACKFILL_WINDOW)
-        matched = 0
-        for profile in await profiles_repository.needing_backfill(db):
-            matched += await _match_user(db, profile, recent, now)
+        profiles = await profiles_repository.needing_backfill(db)
+        matched = await _match_users(db, profiles, recent, now)
+        for profile in profiles:
             await profiles_repository.mark_matched(db, user_id=profile.user_id, at=now)
         await db.commit()
     return matched
@@ -86,17 +86,58 @@ async def record_feedback(db: AsyncSession, body: FeedbackIn) -> None:
     await db.commit()
 
 
-async def _match_user(
-    db: AsyncSession, profile: Profile, opportunities: Sequence[Opportunity], now: datetime
+async def _match_users(
+    db: AsyncSession,
+    profiles: Sequence[Profile],
+    opportunities: Sequence[Opportunity],
+    now: datetime,
 ) -> int:
-    user_id = profile.user_id
-    room = DAILY_CAP - await repository.count_since(db, user_id=user_id, since=_day_start(now))
-    if room <= 0 or not opportunities:
+    """Scores the opportunities for each profile. Every fact the caps need,
+    and each company's evidence, is read once for all of them, so the
+    queries stay the same whatever the number of users."""
+    if not profiles or not opportunities:
         return 0
-    already = await repository.matched_signals(db, user_id=user_id)
-    blocked = await repository.dismissed_domains(db, user_id=user_id)
-    blocked |= await repository.domains_since(db, user_id=user_id, since=now - COMPANY_COOLDOWN)
+    user_ids = [p.user_id for p in profiles]
+    today = await repository.counts_since(db, user_ids=user_ids, since=_day_start(now))
+    already = await repository.matched_signals(
+        db, user_ids=user_ids, signal_ids=[o.signal_id for o in opportunities]
+    )
+    dismissed = await repository.dismissed_domains(db, user_ids=user_ids)
+    recent = await repository.domains_since(db, user_ids=user_ids, since=now - COMPANY_COOLDOWN)
+    # A company's evidence and intent are the same for every user.
+    evidence = await _evidence_by_domain(db, {o.domain for o in opportunities}, now)
+    intents = {domain: intent(_facts(rows), today=now.date()) for domain, rows in evidence.items()}
+    matched = 0
+    for profile in profiles:
+        user_id = profile.user_id
+        room = DAILY_CAP - today.get(user_id, 0)
+        if room <= 0:
+            continue
+        matched += await _match_user(
+            db,
+            profile,
+            opportunities,
+            room=room,
+            already=already.get(user_id, set()),
+            blocked=dismissed.get(user_id, set()) | recent.get(user_id, set()),
+            evidence=evidence,
+            intents=intents,
+        )
+    return matched
 
+
+async def _match_user(
+    db: AsyncSession,
+    profile: Profile,
+    opportunities: Sequence[Opportunity],
+    *,
+    room: int,
+    already: set[UUID],
+    blocked: set[str],
+    evidence: dict[str, list[Opportunity]],
+    intents: dict[str, Intent],
+) -> int:
+    """Up to `room` matches for one user, best first, from facts already read."""
     snapshot = profiles_repository.snapshot_of(profile)
     candidates: list[tuple[MatchScore, Opportunity]] = []
     for opportunity in opportunities:
@@ -105,8 +146,6 @@ async def _match_user(
         match = score(opportunities_repository.text_of(opportunity), snapshot)
         if match is not None:
             candidates.append((match, opportunity))
-    evidence = await _evidence_by_domain(db, {o.domain for _, o in candidates}, now)
-    intents = {domain: intent(_facts(rows), today=now.date()) for domain, rows in evidence.items()}
     ranked = [(with_intent(match, intents.get(o.domain, NO_INTENT)), o) for match, o in candidates]
     # Best first; between equals, the newer opportunity.
     ranked.sort(key=lambda pair: (-pair[0].score, -pair[1].observed_at.timestamp()))
@@ -119,7 +158,7 @@ async def _match_user(
             continue
         stored = await repository.add(
             db,
-            user_id=user_id,
+            user_id=profile.user_id,
             signal_id=opportunity.signal_id,
             domain=opportunity.domain,
             match=match,
