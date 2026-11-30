@@ -17,6 +17,9 @@ class FilterError(ValueError):
     """A filter value that cannot be used. Carries the key, never the value."""
 
 
+_SOURCE = re.compile(r"[a-z0-9_]{1,40}")
+
+
 @dataclass(frozen=True)
 class QuerySpec:
     signal_types: frozenset[str] | None
@@ -30,6 +33,10 @@ class QuerySpec:
     threshold: int
     applied: dict[str, str | int | list[str]] = field(default_factory=dict)
     ignored: tuple[str, ...] = ()
+    # Register sources; a result must be a domain one of them named.
+    sources: frozenset[str] | None = None
+    # Visa sponsor registers; a result must be a domain one of them lists.
+    visa_registers: frozenset[str] | None = None
 
 
 def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
@@ -41,6 +48,8 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
     remote = False
     days = c.DEFAULT_DAYS
     threshold = 1
+    sources: set[str] = set()
+    registers: set[str] = set()
     applied: dict[str, str | int | list[str]] = {}
     ignored: list[str] = []
 
@@ -84,6 +93,16 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
                 ignored.append(key)
                 continue
             remote = True
+        elif key == "source":
+            for name in (v.lower() for v in _values(key, value)):
+                if not _SOURCE.fullmatch(name):
+                    raise FilterError(key)
+                sources.add(name)
+        elif key == "visa":
+            for name in (v.lower() for v in _values(key, value)):
+                if not _SOURCE.fullmatch(name):
+                    raise FilterError(key)
+                registers.add(name)
         elif key == "days":
             days = _number(key, value, 1, c.MAX_DAYS)
         elif key == "threshold":
@@ -106,6 +125,8 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
         threshold=threshold,
         applied=applied,
         ignored=tuple(sorted(ignored)),
+        sources=frozenset(sources) or None,
+        visa_registers=frozenset(registers) or None,
     )
 
 
