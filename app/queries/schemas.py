@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.profiles.schemas import ProfileIn
 from app.queries.constants import DEFAULT_LIMIT, MAX_FILTERS, MAX_LIMIT
 
 FilterValue = str | int | list[str]
@@ -19,6 +20,9 @@ class QueryIn(BaseModel):
     user_id: UUID
     filters: dict[str, FilterValue] = Field(max_length=MAX_FILTERS)
     limit: int = Field(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT)
+    # The caller's current snapshot (same shape as PUT /v1/profiles). When
+    # absent, the stored copy is used.
+    profile: ProfileIn | None = None
 
 
 class ResultOut(BaseModel):

@@ -4,21 +4,41 @@ nothing is stored and nothing is fetched."""
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from datetime import timedelta
+from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import db_clock
 from app.core.errors import AppError
+from app.matching.scoring import ProfileSnapshot
 from app.opportunities import repository as opportunities_repository
 from app.opportunities.models import Opportunity
 from app.profiles import repository as profiles_repository
+from app.profiles import service as profiles_service
 from app.queries import filters
 from app.queries.constants import CANDIDATE_CAP
 from app.queries.schemas import QueryIn, QueryResults, ResultOut
 from app.queries.scoring import QueryScore, score
 from app.ratings import service as ratings_service
+
+logger = logging.getLogger(__name__)
+
+
+async def _cache(
+    db: AsyncSession, user_id: UUID, profile: ProfileSnapshot, stored: ProfileSnapshot | None
+) -> None:
+    """A failed save never fails the query."""
+    try:
+        await profiles_service.cache_profile(db, user_id=user_id, snapshot=profile, stored=stored)
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        logger.warning(
+            "queries.profile_cache_failed", extra={"extra_fields": {"error": type(exc).__name__}}
+        )
 
 
 async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
@@ -47,7 +67,8 @@ async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
     counts = Counter(r.domain for r in matched)
 
     row = await profiles_repository.get(db, user_id=body.user_id)
-    profile = profiles_repository.snapshot_of(row) if row is not None else None
+    stored = profiles_repository.snapshot_of(row) if row is not None else None
+    profile = profiles_service.snapshot_from(body.profile) if body.profile else stored
     preferences = await ratings_service.learned(db, user_id=body.user_id)
 
     best: dict[str, tuple[QueryScore, Opportunity]] = {}
@@ -71,6 +92,8 @@ async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
         best.values(),
         key=lambda pair: (-pair[0].score, -pair[1].observed_at.timestamp(), pair[1].domain),
     )[: body.limit]
+    if body.profile and profile is not None:
+        await _cache(db, body.user_id, profile, stored)
     return QueryResults(
         personalized=profile is not None,
         applied_filters=spec.applied,
