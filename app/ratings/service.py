@@ -26,9 +26,13 @@ async def replace(db: AsyncSession, *, user_id: UUID, body: RatingsIn) -> None:
     await db.commit()
 
 
-async def preferences(db: AsyncSession, *, user_id: UUID) -> PreferencesOut:
+async def learned(db: AsyncSession, *, user_id: UUID) -> Preferences:
     rows = await repository.for_user(db, user_id=user_id)
-    return _out(learn(_rated(row) for row in rows))
+    return learn(_rated(row) for row in rows)
+
+
+async def preferences(db: AsyncSession, *, user_id: UUID) -> PreferencesOut:
+    return _out(await learned(db, user_id=user_id))
 
 
 def _rated(row: Rating) -> RatedRole:

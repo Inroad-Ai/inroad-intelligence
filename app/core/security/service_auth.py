@@ -41,6 +41,7 @@ class ServiceScope(StrEnum):
     FEEDBACK_WRITE = "feedback:write"
     RATINGS_WRITE = "ratings:write"
     PREFERENCES_READ = "preferences:read"
+    QUERIES_READ = "queries:read"
 
 
 class InvalidServiceTokenError(Exception):

@@ -19,6 +19,7 @@ from app.core.settings import settings
 from app.health.router import router as health_router
 from app.matching.router import router as matching_router
 from app.profiles.router import router as profiles_router
+from app.queries.router import router as queries_router
 from app.ratings.router import router as ratings_router
 
 configure_logging()
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(profiles_router)
     app.include_router(matching_router)
     app.include_router(ratings_router)
+    app.include_router(queries_router)
 
     @app.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

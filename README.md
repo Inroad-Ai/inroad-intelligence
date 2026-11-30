@@ -87,6 +87,7 @@ route's scope. With no trusted issuers configured, every `/v1` route answers
 | `POST /v1/feedback` | `feedback:write` | `{user_id, match_id, action}`, action `seen`, `opened`, `researched` or `dismissed`. 204, or 404 if the match is not that user's |
 | `PUT /v1/ratings/{user_id}` | `ratings:write` | Replaces the user's ratings; an empty list forgets them. 204 |
 | `GET /v1/preferences/{user_id}` | `preferences:read` | What the ratings say: companies, skills, role families, countries and workplaces to avoid or prefer, with the count behind each |
+| `POST /v1/query-results` | `queries:read` | Runs a sourcing catalog query's filters for one user over the stored opportunities, one ranked row per company with reasons. Read only |
 | `GET /health` | none | `{"status": "ok"}` |
 
 ## How matching works
@@ -210,6 +211,7 @@ app/profiles/        opted-in users' snapshots
 app/opportunities/   sourcing's signal feed: client, ingest, stored copies
 app/matching/        scoring and fit rules, caps, matches and feedback
 app/ratings/         rated roles and the preferences learned from them
+app/queries/         runs a catalog query's filters for a user, ranked by profile and preferences
 app/jobs/            the arq worker and its cron
 alembic/versions/    migrations, `intel` schema only
 scripts/             key pair generator, malware-scan hooks

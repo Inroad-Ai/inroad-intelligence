@@ -31,6 +31,7 @@ async def test_without_configured_keys_every_route_is_unavailable(api_client):
         ("POST", "/v1/feedback", "matches:read"),
         ("PUT", f"/v1/ratings/{uuid.uuid4()}", "preferences:read"),
         ("GET", f"/v1/preferences/{uuid.uuid4()}", "ratings:write"),
+        ("POST", "/v1/query-results", "matches:read"),
     ],
 )
 async def test_each_route_needs_its_own_scope(api_client, method, path, scope):

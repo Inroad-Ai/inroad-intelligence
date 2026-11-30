@@ -43,6 +43,12 @@ async def remove(db: AsyncSession, *, user_id: UUID) -> None:
     await db.execute(delete(Profile).where(Profile.user_id == user_id))
 
 
+async def get(db: AsyncSession, *, user_id: UUID) -> Profile | None:
+    return (
+        await db.execute(select(Profile).where(Profile.user_id == user_id))
+    ).scalar_one_or_none()
+
+
 async def all_profiles(db: AsyncSession) -> Sequence[Profile]:
     return (await db.execute(select(Profile).order_by(Profile.user_id))).scalars().all()
 
