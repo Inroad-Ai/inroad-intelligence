@@ -23,9 +23,16 @@ from app.queries import filters
 from app.queries.constants import CANDIDATE_CAP
 from app.queries.schemas import QueryIn, QueryResults, ResultOut
 from app.queries.scoring import QueryScore, score
+from app.queries.source_client import SourceDomains, SourceDomainsError
 from app.ratings import service as ratings_service
 
 logger = logging.getLogger(__name__)
+
+_SOURCE_DOWN = AppError(
+    "source_unavailable",
+    "The register data for this query is unavailable right now",
+    status_code=503,
+)
 
 
 async def _cache(
@@ -41,7 +48,9 @@ async def _cache(
         )
 
 
-async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
+async def run(
+    db: AsyncSession, body: QueryIn, source_domains: SourceDomains | None = None
+) -> QueryResults:
     try:
         spec = filters.parse(body.filters)
     except filters.FilterError as exc:
@@ -52,6 +61,17 @@ async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
             details={"key": str(exc)},
         ) from exc
     now = await db_clock(db)
+    named: set[str] | None = None
+    if spec.sources:
+        if source_domains is None:
+            raise _SOURCE_DOWN
+        try:
+            named = await source_domains(spec.sources, spec.days)
+        except SourceDomainsError as exc:
+            logger.warning(
+                "queries.source_unavailable", extra={"extra_fields": {"reason": str(exc)}}
+            )
+            raise _SOURCE_DOWN from None
     rows = await opportunities_repository.search(
         db,
         since=now - timedelta(days=spec.days),
@@ -64,6 +84,8 @@ async def run(db: AsyncSession, body: QueryIn) -> QueryResults:
     matched = [
         r for r in rows[:CANDIDATE_CAP] if filters.matches(spec, r.signal_type, r.title, r.excerpt)
     ]
+    if named is not None:
+        matched = [r for r in matched if r.domain.lower() in named]
     counts = Counter(r.domain for r in matched)
 
     row = await profiles_repository.get(db, user_id=body.user_id)
