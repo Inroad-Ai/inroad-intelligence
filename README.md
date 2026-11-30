@@ -87,7 +87,7 @@ route's scope. With no trusted issuers configured, every `/v1` route answers
 | `POST /v1/feedback` | `feedback:write` | `{user_id, match_id, action}`, action `seen`, `opened`, `researched` or `dismissed`. 204, or 404 if the match is not that user's |
 | `PUT /v1/ratings/{user_id}` | `ratings:write` | Replaces the user's ratings; an empty list forgets them. 204 |
 | `GET /v1/preferences/{user_id}` | `preferences:read` | What the ratings say: companies, skills, role families, countries and workplaces to avoid or prefer, with the count behind each |
-| `POST /v1/query-results` | `queries:read` | Runs a sourcing catalog query's filters for one user over the stored opportunities, one ranked row per company with reasons. Read only |
+| `POST /v1/query-results` | `queries:read` | Runs a sourcing catalog query's filters for one user over the stored opportunities, one ranked row per company with reasons. The body may carry the caller's profile snapshot, which is used for ranking and kept when it changed; without one the stored copy is used |
 | `GET /health` | none | `{"status": "ok"}` |
 
 ## How matching works

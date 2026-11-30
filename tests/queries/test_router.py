@@ -131,3 +131,72 @@ async def test_a_bad_filter_value_is_a_422_naming_only_the_key(api_client):
     )
     assert response.status_code == 422
     assert "secret-value" not in response.text
+
+
+async def test_the_profile_in_the_body_ranks_instead_of_the_stored_one(api_client, db_session):
+    await store(
+        db_session,
+        opportunity("A | Backend Engineer Java Spring", domain="java.example"),
+        opportunity("B | Backend Engineer Python", domain="py.example"),
+    )
+    user = await opted_in(db_session)
+
+    stored = await _query(api_client, user, {"signal": "open_jobs"})
+    inline = await _query(
+        api_client,
+        user,
+        {"signal": "open_jobs"},
+        profile={"target_roles": ["Backend Engineer"], "skills": ["Java", "Spring"]},
+    )
+
+    assert stored["items"][0]["domain"] == "py.example"
+    assert inline["personalized"] is True
+    assert inline["items"][0]["domain"] == "java.example"
+
+
+async def test_an_unknown_user_with_an_inline_profile_is_personalized_and_cached(
+    api_client, db_session
+):
+    from app.profiles import repository
+
+    await store(db_session, opportunity("A | Backend Engineer Java", domain="java.example"))
+    user = uuid.uuid4()
+    profile = {"target_roles": ["Backend Engineer"], "skills": ["Java"]}
+
+    body = await _query(api_client, user, {"signal": "open_jobs"}, profile=profile)
+
+    assert body["personalized"] is True
+    row = await repository.get(db_session, user_id=user)
+    assert row is not None and list(row.skills) == ["Java"]
+
+
+async def test_an_unchanged_inline_profile_does_not_restart_matching(api_client, db_session):
+    from datetime import UTC, datetime
+
+    from app.profiles import repository
+
+    await store(db_session, opportunity("A | Backend Engineer Java", domain="java.example"))
+    user = uuid.uuid4()
+    profile = {"target_roles": ["Backend Engineer"], "skills": ["Java"]}
+    await _query(api_client, user, {"signal": "open_jobs"}, profile=profile)
+    await repository.mark_matched(db_session, user_id=user, at=datetime.now(UTC))
+    await db_session.commit()
+
+    await _query(api_client, user, {"signal": "open_jobs"}, profile=profile)
+
+    row = await repository.get(db_session, user_id=user)
+    await db_session.refresh(row)
+    assert row.matched_at is not None
+
+
+async def test_an_inline_profile_with_extra_fields_is_refused(api_client):
+    response = await api_client.post(
+        "/v1/query-results",
+        json={
+            "user_id": str(uuid.uuid4()),
+            "filters": {"signal": "open_jobs"},
+            "profile": {"skills": ["Java"], "email": "a@b.c"},
+        },
+        headers=bearer("queries:read"),
+    )
+    assert response.status_code == 422
