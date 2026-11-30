@@ -18,7 +18,10 @@ design and every contract are in `inroad-docs`'s
 `docs/architecture/opportunity-feed.md`; read it before changing a rule, a
 route or a table here. And **learning from ratings** (`app/ratings/`): the
 facts of the roles a user rated in inroad-api, and the patterns learned from
-them (`docs/proposals/match-ratings-2026-11-05.md` in inroad-docs).
+them (`docs/proposals/match-ratings-2026-11-05.md` in inroad-docs). And **domain
+queries** (`app/queries/`): a read that runs a sourcing catalog query's filters
+over the stored opportunities, ranked for one user by deterministic rules.
+No LLM, no table of its own.
 
 ## What this service owns
 
@@ -105,7 +108,7 @@ Every `/v1` route needs an A-03 service token from `inroad-api`: an Ed25519
 JWT verified against `SERVICE_AUTH_TRUSTED_ISSUERS`, audience
 `inroad-intelligence`, the caller in `INTELLIGENCE_CALLERS`, and the route's
 scope (`profiles:write`, `matches:read`, `feedback:write`, `ratings:write`,
-`preferences:read`). No keys
+`preferences:read`, `queries:read`). No keys
 configured means every authenticated route answers 503. Never add a path that
 admits a request without a verified token.
 

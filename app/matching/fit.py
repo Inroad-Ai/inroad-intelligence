@@ -224,5 +224,15 @@ def _remote_open_to(text: str, home: str | None) -> Place | None:
     return None
 
 
+def families(text: str) -> set[str]:
+    """The role families a title names (for the query results)."""
+    return _families(text)
+
+
+def named_countries(text: str) -> set[str]:
+    """Countries a text names, directly or through a region."""
+    return _named(text)
+
+
 def _families(text: str) -> set[str]:
     return {name for name, pattern in _FAMILIES.items() if pattern.search(text)}
