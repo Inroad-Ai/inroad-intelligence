@@ -24,6 +24,10 @@ FEED_LIMIT = 5000
 # Which domains the given register sources named in the last `days` days.
 SourceDomains = Callable[[frozenset[str], int], Awaitable[set[str]]]
 
+# Which domains the given visa sponsor registers list.
+VisaDomains = Callable[[frozenset[str]], Awaitable[set[str]]]
+VISA_PATH = "/v1/visa-sponsors/domains"
+
 
 class SourceDomainsError(Exception):
     """The register feed could not be read. A short reason, never a response
@@ -78,6 +82,49 @@ class SourceDomainsClient:
 
     async def aclose(self) -> None:
         await self._http.aclose()
+
+
+class _VisaList(BaseModel):
+    domains: list[str]
+
+
+class VisaDomainsClient(SourceDomainsClient):
+    async def visa_domains(self, registers: frozenset[str]) -> set[str]:
+        found: set[str] = set()
+        for register in sorted(registers):
+            token = await self._tokens(audience=SOURCING_AUDIENCE, scope=FEED_SCOPE)
+            try:
+                response = await self._http.get(
+                    f"{self._base_url}{VISA_PATH}",
+                    params={"register": register, "limit": FEED_LIMIT},
+                    headers={"Authorization": "Bearer " + token},
+                )
+            except httpx.HTTPError as exc:
+                raise SourceDomainsError(f"unreachable ({type(exc).__name__})") from None
+            if response.status_code != 200:
+                raise SourceDomainsError(f"status {response.status_code}")
+            try:
+                listed = _VisaList.model_validate_json(response.content)
+            except ValidationError:
+                raise SourceDomainsError("unexpected response shape") from None
+            found.update(d.lower() for d in listed.domains)
+        return found
+
+
+async def fetch_visa_domains(registers: frozenset[str]) -> set[str]:
+    """The production VisaDomains: one client per call, closed after."""
+    try:
+        client = VisaDomainsClient(
+            settings.sourcing_base_url,
+            ServiceTokenSigner.from_settings(),
+            timeout_seconds=settings.sourcing_timeout_seconds,
+        )
+    except ServiceTokensNotConfigured:
+        raise SourceDomainsError("service tokens are not configured") from None
+    try:
+        return await client.visa_domains(registers)
+    finally:
+        await client.aclose()
 
 
 async def fetch_source_domains(sources: frozenset[str], days: int) -> set[str]:

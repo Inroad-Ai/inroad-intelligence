@@ -23,7 +23,7 @@ from app.queries import filters
 from app.queries.constants import CANDIDATE_CAP
 from app.queries.schemas import QueryIn, QueryResults, ResultOut
 from app.queries.scoring import QueryScore, score
-from app.queries.source_client import SourceDomains, SourceDomainsError
+from app.queries.source_client import SourceDomains, SourceDomainsError, VisaDomains
 from app.ratings import service as ratings_service
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,10 @@ async def _cache(
 
 
 async def run(
-    db: AsyncSession, body: QueryIn, source_domains: SourceDomains | None = None
+    db: AsyncSession,
+    body: QueryIn,
+    source_domains: SourceDomains | None = None,
+    visa_domains: VisaDomains | None = None,
 ) -> QueryResults:
     try:
         spec = filters.parse(body.filters)
@@ -72,6 +75,17 @@ async def run(
                 "queries.source_unavailable", extra={"extra_fields": {"reason": str(exc)}}
             )
             raise _SOURCE_DOWN from None
+    if spec.visa_registers:
+        if visa_domains is None:
+            raise _SOURCE_DOWN
+        try:
+            listed = await visa_domains(spec.visa_registers)
+        except SourceDomainsError as exc:
+            logger.warning(
+                "queries.source_unavailable", extra={"extra_fields": {"reason": str(exc)}}
+            )
+            raise _SOURCE_DOWN from None
+        named = listed if named is None else named & listed
     rows = await opportunities_repository.search(
         db,
         since=now - timedelta(days=spec.days),
