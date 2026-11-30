@@ -99,9 +99,9 @@ async def test_unsupported_filters_are_reported_not_applied(api_client, db_sessi
     await store(db_session, opportunity(domain="x.example"))
     user = await opted_in(db_session)
 
-    body = await _query(api_client, user, {"signal": "open_jobs", "visa": "uk_sponsor"})
+    body = await _query(api_client, user, {"signal": "open_jobs", "nonsense": "x"})
 
-    assert body["ignored_filters"] == ["visa"]
+    assert body["ignored_filters"] == ["nonsense"]
     assert len(body["items"]) == 1
 
 

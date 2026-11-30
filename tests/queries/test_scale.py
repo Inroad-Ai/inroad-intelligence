@@ -253,7 +253,7 @@ COMPONENTS: dict[str, list[Any]] = {
 }
 DAYS = [3, 7, 14, 30, 60]
 THRESHOLDS = [2, 3, 5]
-UNSUPPORTED = [{"visa": "uk_sponsor"}, {"nonsense": "x"}]
+UNSUPPORTED = [{"nonsense": "x"}, {"other": "y"}]
 
 
 @dataclass

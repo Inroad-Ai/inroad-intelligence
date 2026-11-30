@@ -35,6 +35,8 @@ class QuerySpec:
     ignored: tuple[str, ...] = ()
     # Register sources; a result must be a domain one of them named.
     sources: frozenset[str] | None = None
+    # Visa sponsor registers; a result must be a domain one of them lists.
+    visa_registers: frozenset[str] | None = None
 
 
 def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
@@ -47,6 +49,7 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
     days = c.DEFAULT_DAYS
     threshold = 1
     sources: set[str] = set()
+    registers: set[str] = set()
     applied: dict[str, str | int | list[str]] = {}
     ignored: list[str] = []
 
@@ -95,6 +98,11 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
                 if not _SOURCE.fullmatch(name):
                     raise FilterError(key)
                 sources.add(name)
+        elif key == "visa":
+            for name in (v.lower() for v in _values(key, value)):
+                if not _SOURCE.fullmatch(name):
+                    raise FilterError(key)
+                registers.add(name)
         elif key == "days":
             days = _number(key, value, 1, c.MAX_DAYS)
         elif key == "threshold":
@@ -118,6 +126,7 @@ def parse(filters: dict[str, str | int | list[str]]) -> QuerySpec:
         applied=applied,
         ignored=tuple(sorted(ignored)),
         sources=frozenset(sources) or None,
+        visa_registers=frozenset(registers) or None,
     )
 
 

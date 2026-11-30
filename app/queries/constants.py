@@ -81,4 +81,4 @@ REGIONS: dict[str, frozenset[str]] = {
 }
 
 # Filters the opportunity feed has no data for. They are reported, not applied.
-UNSUPPORTED_FILTERS = frozenset({"visa"})
+UNSUPPORTED_FILTERS: frozenset[str] = frozenset()
