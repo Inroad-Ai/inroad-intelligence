@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     env: str = "development"
     # DEBUG | INFO | WARNING | ERROR
     log_level: str = "INFO"
+    # Error-only Sentry is opt-in. The DSN is injected by the deployment and
+    # is never required for local work.
+    sentry_dsn: SecretStr = Field(default=SecretStr(""), validation_alias="SENTRY_DSN")
 
     database_url: str = ""
     redis_url: str = "redis://localhost:6379"
@@ -31,6 +34,7 @@ class Settings(BaseSettings):
     # authenticated route answers 503. Malformed refuses to start.
     service_auth_trusted_issuers: str = ""
     intelligence_callers: list[str] = Field(default_factory=list)
+    admin_callers: list[str] = Field(default_factory=list)
 
     # A-03: this service's own identity, for calling inroad-sourcing.
     sourcing_base_url: str = ""
