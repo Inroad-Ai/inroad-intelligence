@@ -1,7 +1,8 @@
 """Reads inroad-sourcing's signal feed into `opportunities`
 (inroad-docs opportunity-feed.md 3.1). Each run starts a lookback before
 the newest item seen, because a row can commit behind a reader's position;
-re-read items change nothing but whether they are current."""
+a re-read replaces what was stored: sourcing can revise a signal, and
+assesses its currency at read time."""
 
 from __future__ import annotations
 

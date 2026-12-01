@@ -19,8 +19,11 @@ _INSERTED: Any = literal_column("(xmax = 0)").label("inserted")
 
 
 async def upsert(db: AsyncSession, rows: Iterable[dict[str, Any]]) -> list[UUID]:
-    """Store each item once by signal_id, refreshing whether it is current.
-    Returns the ids stored for the first time."""
+    """Store each item once by signal_id, refreshing every field the feed
+    carries: sourcing revises a signal in place, so the stored copy follows
+    the feed rather than keeping the version first seen. `ingested_at` is
+    this service's own and is not in the feed. Returns the ids stored for
+    the first time."""
     new: list[UUID] = []
     for row in rows:
         statement = (
@@ -28,7 +31,7 @@ async def upsert(db: AsyncSession, rows: Iterable[dict[str, Any]]) -> list[UUID]
             .values(**row)
             .on_conflict_do_update(
                 index_elements=[Opportunity.signal_id],
-                set_={"is_current": row["is_current"]},
+                set_={name: value for name, value in row.items() if name != "signal_id"},
             )
             .returning(Opportunity.signal_id, _INSERTED)
         )

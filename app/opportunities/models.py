@@ -13,7 +13,8 @@ from app.core.models import Base
 class Opportunity(Base):
     """A public signal from inroad-sourcing's feed, kept as read. No user
     data. `observed_at` is when sourcing wrote it; `is_current` is
-    sourcing's assessment when it was read."""
+    sourcing's assessment when it was read. Every field here is the feed's
+    latest, not its first: a re-read of a revised signal overwrites them."""
 
     __tablename__ = "opportunities"
 

@@ -4,7 +4,7 @@ service.py) against real Postgres and a scripted sourcing."""
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
 
@@ -60,3 +60,32 @@ async def test_a_reread_item_updates_whether_it_is_current(db_session):
     await ingest(sessions, FakeFeed([{**item, "is_current": False}]).client())
     stored = await db_session.get(Opportunity, uuid.UUID(item["signal_id"]))
     assert stored is not None and stored.is_current is False
+
+
+async def test_a_reread_item_takes_the_feeds_revised_fields(db_session):
+    t0 = datetime(2026, 10, 2, 12, tzinfo=UTC)
+    item = feed_item(t0)
+    signal_id = uuid.UUID(item["signal_id"])
+    sessions = savepoint_sessions(db_session)
+    await ingest(sessions, FakeFeed([item]).client())
+    ingested_at = await db_session.scalar(
+        select(Opportunity.ingested_at).where(Opportunity.signal_id == signal_id)
+    )
+    revised = {
+        **item,
+        "title": "Acme | Senior Backend Engineer | Remote (EU)",
+        "excerpt": "Acme is hiring a senior backend engineer, remote in the EU.",
+        "claim_source": "company_statement",
+        "event_date": {"start": "2026-11-01", "precision": "month", "basis": "thread_month"},
+    }
+
+    new = await ingest(sessions, FakeFeed([revised]).client())
+
+    assert new == []  # the same signal revised, not a second one
+    stored = await db_session.get(Opportunity, signal_id)
+    assert stored is not None
+    assert stored.title == revised["title"]
+    assert stored.excerpt == revised["excerpt"]
+    assert stored.claim_source == "company_statement"
+    assert stored.event_start == date(2026, 11, 1)
+    assert stored.ingested_at == ingested_at  # this service's own, untouched
