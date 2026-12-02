@@ -20,6 +20,8 @@ from app.core.settings import settings
 from app.matching import service as matching
 from app.opportunities.client import SourcingFeedClient, SourcingFeedError
 from app.opportunities.service import ingest
+from app.postings.client import SourcingJobsClient, SourcingJobsError
+from app.postings.service import ingest as ingest_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,13 @@ async def ingest_and_match(ctx: dict[str, Any]) -> dict[str, Any]:
     if not settings.opportunity_matching_enabled:
         logger.info("intel.matching_disabled")
         return {"enabled": False}
-    report: dict[str, Any] = {"enabled": True, "ingested": 0, "matched": 0, "backfilled": 0}
+    report: dict[str, Any] = {
+        "enabled": True,
+        "ingested": 0,
+        "matched": 0,
+        "backfilled": 0,
+        "jobs_ingested": 0,
+    }
     client = SourcingFeedClient(
         settings.sourcing_base_url,
         ServiceTokenSigner.from_settings(),
@@ -50,6 +58,21 @@ async def ingest_and_match(ctx: dict[str, Any]) -> dict[str, Any]:
         report["feed_error"] = str(exc)
     finally:
         await client.aclose()
+
+    # Postings are stored for the ranked read, not matched: alerts and
+    # their caps stay on the signal feed alone.
+    jobs_client = SourcingJobsClient(
+        settings.sourcing_base_url,
+        ServiceTokenSigner.from_settings(),
+        timeout_seconds=settings.sourcing_timeout_seconds,
+    )
+    try:
+        report["jobs_ingested"] = len(await ingest_jobs(_sessions, jobs_client))
+    except SourcingJobsError as exc:
+        report["jobs_error"] = str(exc)
+    finally:
+        await jobs_client.aclose()
+
     try:
         report["backfilled"] = await matching.backfill(_sessions)
     except Exception as exc:  # noqa: BLE001 - logged safely; the next run retries
