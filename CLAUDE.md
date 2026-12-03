@@ -11,24 +11,41 @@ the `Inroad-Ai` GitHub org (`inroad-api`, `inroad-web`, `inroad-sourcing`,
 `inroad-intelligence`, plus `inroad-docs`). It is called only by
 `inroad-api`, never by the browser, and it calls only `inroad-sourcing`.
 
-Today it runs one feature, the **opportunity feed**: it reads sourcing's
+It runs two features. The **opportunity feed**: it reads sourcing's
 public signal feed, scores every new signal against each opted-in user's
 profile snapshot, and keeps the best as matches with their reasons. The
 design and every contract are in `inroad-docs`'s
 `docs/architecture/opportunity-feed.md`; read it before changing a rule, a
-route or a table here.
+route or a table here. And **learning from ratings** (`app/ratings/`): the
+facts of the roles a user rated in inroad-api, and the patterns learned from
+them (`docs/proposals/match-ratings-2026-11-05.md` in inroad-docs). And **domain
+queries** (`app/queries/`): a read that runs a sourcing catalog query's filters
+over the stored opportunities, ranked for one user by deterministic rules.
+No LLM, no table of its own.
 
 ## What this service owns
 
 - **Profile snapshots** (`intel.profiles`): the minimum `inroad-api` pushes
   for an opted-in user - target roles, skills, location, work preference,
-  saved company domains. Nothing else: no resume text, work history, name or
-  contact details. A snapshot exists only while the user is opted in.
+  saved company domains, years worked (a number inroad-api works out) and
+  the country codes the user left out.
+  Nothing else: no resume text, work history, name or contact details.
+  A hiring match must pass `app/matching/fit.py` (role family and stack,
+  level for the years, where the remote work is open), the same rules as
+  inroad-api's `match_fit`; change both together. A snapshot exists only
+  while the user is opted in.
 - **Opportunities** (`intel.opportunities`): a copy of sourcing's public
   signal fields, keyed by `signal_id`.
 - **Matches and feedback** (`intel.matches`, `intel.feedback`): one match per
   (user, signal), with its score and reasons; the actions the user took on it.
 - **The sourcing cursor** (`intel.feed_cursors`).
+- **Ratings** (`intel.ratings`): per user, each rated job's facts (domain,
+  role family, skills, country, workplace, level), the verdict, reasons and
+  time. Never the profile. `PUT /v1/ratings/{user_id}` replaces the user's
+  whole set (an empty one forgets them); `GET /v1/preferences/{user_id}`
+  returns what `app/ratings/learning.py` learns from them: pure,
+  deterministic, at least `MIN_EVIDENCE` ratings agreeing and none
+  contradicting. Rating is the user's consent; there is no opt-in flag.
 
 ## What this service does NOT own
 
@@ -90,7 +107,8 @@ line in `app/models.py` if it has tables.
 Every `/v1` route needs an A-03 service token from `inroad-api`: an Ed25519
 JWT verified against `SERVICE_AUTH_TRUSTED_ISSUERS`, audience
 `inroad-intelligence`, the caller in `INTELLIGENCE_CALLERS`, and the route's
-scope (`profiles:write`, `matches:read`, `feedback:write`). No keys
+scope (`profiles:write`, `matches:read`, `feedback:write`, `ratings:write`,
+`preferences:read`, `queries:read`). No keys
 configured means every authenticated route answers 503. Never add a path that
 admits a request without a verified token.
 
@@ -142,8 +160,9 @@ Python snake_case; plural snake_case tables under `intel`.
 
 ## What not to build without being asked
 
-Learned ranking, embeddings, email or push delivery, user-adjustable weights,
-non-hiring matches beyond saved companies. See section 7 of
+Learned ranking beyond the ratings rules (inroad-api applies them),
+embeddings, email or push delivery, user-adjustable weights, non-hiring
+matches beyond saved companies. See section 7 of
 `docs/architecture/opportunity-feed.md`.
 
 ## Testing

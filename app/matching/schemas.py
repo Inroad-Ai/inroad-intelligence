@@ -8,6 +8,16 @@ from pydantic import BaseModel, ConfigDict
 from app.matching.constants import FeedbackAction
 
 
+class EvidenceOut(BaseModel):
+    """One public signal about the matched company."""
+
+    signal_id: UUID
+    signal_type: str
+    title: str
+    url: str
+    happened_on: date
+
+
 class MatchOut(BaseModel):
     match_id: UUID
     user_id: UUID
@@ -22,6 +32,10 @@ class MatchOut(BaseModel):
     event_start: date | None
     score: float
     reasons: list[str]
+    # How strongly the company's evidence says it is hiring, 0 to 1; null on
+    # matches made before it was scored.
+    intent: float | None = None
+    evidence: list[EvidenceOut] = []
     created_at: datetime
 
 

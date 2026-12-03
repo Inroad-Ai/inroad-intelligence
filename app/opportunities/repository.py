@@ -3,12 +3,12 @@ feed has been read. No user data."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +50,60 @@ async def recent_current(db: AsyncSession, *, since: datetime) -> Sequence[Oppor
         select(Opportunity)
         .where(Opportunity.is_current.is_(True), Opportunity.observed_at >= since)
         .order_by(Opportunity.observed_at, Opportunity.signal_id)
+    )
+    return (await db.execute(query)).scalars().all()
+
+
+async def search(
+    db: AsyncSession,
+    *,
+    since: datetime,
+    signal_types: Collection[str] | None,
+    keyword_groups: Sequence[Sequence[str]],
+    type_terms: Mapping[str, Sequence[str]],
+    limit: int,
+) -> Sequence[Opportunity]:
+    """Current opportunities since `since`, newest first. A cross-user read
+    of public data. Each keyword group needs one of its terms in the title or
+    excerpt; so does a signal type listed in `type_terms` (a coarse filter;
+    the caller checks whole words)."""
+    query = select(Opportunity).where(
+        Opportunity.is_current.is_(True), Opportunity.observed_at >= since
+    )
+    if signal_types:
+        query = query.where(Opportunity.signal_type.in_(sorted(signal_types)))
+    for group in keyword_groups:
+        query = query.where(or_(*_likes(group)))
+    for kind, terms in type_terms.items():
+        query = query.where(or_(Opportunity.signal_type != kind, *_likes(terms)))
+    query = query.order_by(Opportunity.observed_at.desc(), Opportunity.signal_id).limit(limit)
+    return (await db.execute(query)).scalars().all()
+
+
+def _likes(terms: Iterable[str]) -> list[Any]:
+    return [
+        column.ilike(f"%{_escape_like(term)}%", escape="\\")
+        for term in terms
+        for column in (Opportunity.title, Opportunity.excerpt)
+    ]
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def for_domains(
+    db: AsyncSession, domains: Iterable[str], *, since: datetime
+) -> Sequence[Opportunity]:
+    """Every opportunity about these companies observed since `since`,
+    current or not: evidence fades by its own date (matching/intent.py)."""
+    wanted = sorted(set(domains))
+    if not wanted:
+        return []
+    query = (
+        select(Opportunity)
+        .where(Opportunity.domain.in_(wanted), Opportunity.observed_at >= since)
+        .order_by(Opportunity.domain, Opportunity.observed_at.desc())
     )
     return (await db.execute(query)).scalars().all()
 

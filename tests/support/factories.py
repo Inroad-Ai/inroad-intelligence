@@ -37,6 +37,7 @@ def opportunity(
     is_current: bool = True,
     observed_at: datetime | None = None,
     excerpt: str | None = None,
+    event_start: date | None = None,
 ) -> dict[str, Any]:
     signal_id = uuid.uuid4()
     return {
@@ -48,7 +49,8 @@ def opportunity(
         "title": title,
         "url": f"https://news.ycombinator.com/item?id={signal_id.int % 10**8}",
         "excerpt": excerpt,
-        "event_start": date(2026, 10, 1),
+        # Today unless given: hiring intent fades with age (matching/intent.py).
+        "event_start": event_start or datetime.now(UTC).date(),
         "is_current": is_current,
         "observed_at": observed_at or datetime.now(UTC),
     }

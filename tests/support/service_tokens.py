@@ -54,7 +54,7 @@ def trusted(*entries: dict[str, Any]) -> str:
 
 
 API = Issuer("inroad-api", "k-api")
-ALL_SCOPES = "profiles:write matches:read feedback:write"
+ALL_SCOPES = "profiles:write matches:read feedback:write ratings:write preferences:read"
 
 
 def bearer(scope: str = ALL_SCOPES, issuer: Issuer = API) -> dict[str, str]:

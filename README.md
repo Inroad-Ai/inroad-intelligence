@@ -1,72 +1,182 @@
-# inroad-intelligence
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/inroad-logo-dark.png">
+    <img alt="Inroad" src=".github/assets/inroad-logo-light.png" height="56">
+  </picture>
+</p>
 
-Matching and recommendation for Inroad. Today: the opportunity feed. It reads
-`inroad-sourcing`'s public signal feed, scores every new signal against each
-opted-in user's profile snapshot, and keeps the best as matches with the
-reasons a person can check. `inroad-api` pushes the snapshots, pulls the
-matches into in-app notifications, and forwards what the user did with them.
+<h3 align="center">inroad-intelligence</h3>
 
-Design and contracts: `inroad-docs/docs/architecture/opportunity-feed.md`.
+<p align="center">
+  Inroad's matching service: public company signals scored against opted-in profiles.
+</p>
 
-## Layout
+<p align="center">
+  <a href="https://github.com/Inroad-Ai/inroad-docs">Docs</a> ·
+  <a href="https://github.com/Inroad-Ai/inroad-intelligence/issues">Issues</a> ·
+  <a href="https://github.com/Inroad-Ai/inroad-api/blob/staging/CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://www.devweekends.com/dwosi">DWOSI</a>
+</p>
 
-One package per feature, each with its own `router.py`, `service.py`,
-`repository.py`, `models.py` and `schemas.py`; shared code in `app/core/`.
-Tests mirror it. See `CLAUDE.md` for the rules.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <a href="https://github.com/Inroad-Ai/inroad-intelligence/actions/workflows/ci.yml"><img src="https://github.com/Inroad-Ai/inroad-intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://www.devweekends.com/dwosi"><img src="https://img.shields.io/badge/part%20of-DWOSI-f2a91c" alt="Part of DWOSI"></a>
+</p>
+
+
+Inroad's matching service. It reads public company signals from
+`inroad-sourcing`, scores each new one against every opted-in user's profile
+snapshot, and keeps the best as matches with reasons a person can check.
+
+Inroad is a platform for job seekers: you build a profile once, and it finds
+companies that fit you, researches each one, and drafts the outreach. This
+repo decides which public opportunities are worth a user's attention.
+
+## How it fits
 
 ```
-app/core/            settings, database, models base, errors, logging, pagination, security/
-app/profiles/        opted-in users' snapshots
-app/opportunities/   sourcing's signal feed: client, ingest, stored copies
-app/matching/        scoring rules, caps, matches and feedback
-app/jobs/            the arq worker and its cron
+inroad-web (Next.js) ──> inroad-api (FastAPI + arq worker) ──> inroad-sourcing (public company data)
+                                     └──> inroad-intelligence (opportunity feed) ──> inroad-sourcing
 ```
+
+- Only [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) calls this
+  service, never the browser. It pushes profile snapshots for users who opted
+  in, pulls new matches, and forwards what the user did with them. This
+  service never calls `inroad-api`.
+- A snapshot holds target roles, skills, location, work preference, saved
+  company domains, years of experience (one number) and countries the user
+  left out. Never resume text, work history, name or contact details; any
+  extra field is rejected.
+- It reads [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing)'s
+  signal feed (`GET /v1/company-signals/feed`) with its own signed token. It
+  fetches nothing else from the outside world.
+
+Also see [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) and the design in
+[opportunity-feed.md](https://github.com/Inroad-Ai/inroad-docs/blob/main/docs/architecture/opportunity-feed.md).
+
+## What it does
+
+- **Opportunity feed.** An arq cron runs every 10 minutes. It reads new
+  signals from sourcing (re-reading a 15-minute lookback, idempotent by
+  `signal_id`), scores them against every snapshot, and stores matches
+  (idempotent by user and signal). New or changed profiles are also scored
+  against the last 45 days of current signals. The cron does nothing unless
+  `OPPORTUNITY_MATCHING_ENABLED=true`.
+- **Learning from ratings.** `inroad-api` sends the facts of roles a user rated
+  up or down (domain, role family, skills, country, workplace, level, reasons).
+  This service returns the patterns in them as plain counted rules. A pattern
+  needs at least 2 ratings agreeing and none contradicting. `inroad-api`
+  applies them.
+
+No LLM and no paid APIs: every rule is plain Python you can read and test.
 
 ## API
 
-All `/v1` routes need an A-03 service token from `inroad-api` (audience
-`inroad-intelligence`).
+Every `/v1` route needs a service token from `inroad-api`: an Ed25519 JWT
+checked against `SERVICE_AUTH_TRUSTED_ISSUERS`, audience
+`inroad-intelligence`, caller listed in `INTELLIGENCE_CALLERS`, and the
+route's scope. With no trusted issuers configured, every `/v1` route answers
+503.
 
-| Route | Scope | |
+| Route | Scope | What it does |
 |---|---|---|
-| `PUT /v1/profiles/{user_id}` | `profiles:write` | Opted in, with this snapshot. 204 |
-| `DELETE /v1/profiles/{user_id}` | `profiles:write` | Opted out or deleted: removes snapshot, matches, feedback. 204 |
-| `GET /v1/matches?cursor=&limit=` | `matches:read` | New matches across users, oldest first; resume from `next_cursor` |
-| `POST /v1/feedback` | `feedback:write` | `{user_id, match_id, action}`, action `seen` / `opened` / `researched` / `dismissed`. 204 |
-| `GET /health` | none | |
+| `PUT /v1/profiles/{user_id}` | `profiles:write` | User opted in, with this snapshot. 204 |
+| `DELETE /v1/profiles/{user_id}` | `profiles:write` | Opted out or deleted: removes snapshot, matches and feedback. 204 |
+| `GET /v1/matches?cursor=&limit=` | `matches:read` | New matches across users, oldest first; `limit` 1-200, default 100; resume from `next_cursor` |
+| `POST /v1/feedback` | `feedback:write` | `{user_id, match_id, action}`, action `seen`, `opened`, `researched` or `dismissed`. 204, or 404 if the match is not that user's |
+| `PUT /v1/ratings/{user_id}` | `ratings:write` | Replaces the user's ratings; an empty list forgets them. 204 |
+| `GET /v1/preferences/{user_id}` | `preferences:read` | What the ratings say: companies, skills, role families, countries and workplaces to avoid or prefer, with the count behind each |
+| `POST /v1/query-results` | `queries:read` | Runs a sourcing catalog query's filters for one user over the stored opportunities, one ranked row per company with reasons. The body may carry the caller's profile snapshot, which is used for ranking and kept when it changed; without one the stored copy is used. A `source` filter (a public register such as `sec_edgar`) keeps only companies that register named, read from sourcing's `GET /v1/register-discoveries/feed`; if that feed is down the call is a 503 rather than unfiltered results. A `visa` filter (`uk_sponsor` or `nl_sponsor`) keeps only domains on that sponsor register, read from sourcing's `GET /v1/visa-sponsors/domains`, with the same 503 rule |
+| `GET /health` | none | `{"status": "ok"}` |
 
-## Matching rules (v1)
+## How matching works
 
-- A signal from a company the user saved always matches.
-- A hiring post matches when at least half of one target role's words appear
-  in it and `0.6 * role_fit + 0.25 * skills(<=3)/3 + 0.15 * work_mode >= 0.5`.
-  A user who wants only remote work never sees a post that does not say
-  remote.
-- A dismissed company is never matched again for that user.
-- At most 3 matches per user per UTC day, best first, and one per company
-  per user in 30 days. A new profile is scored against the last 45 days.
+The rules live in `app/matching/scoring.py`, `fit.py` and `constants.py`.
 
-## Local setup
+- A signal of any type from a company the user saved always matches (score 1.0).
+- Other signals match only if they are hiring posts, and only if all of these hold:
+  - At least half of one target role's words are in the post's first line,
+    and not only generic words like "engineer".
+  - The role family and stack fit (an Android or PHP post is not a match for
+    a backend Python developer).
+  - The level fits the years worked: staff and principal need 7+, senior 3+,
+    junior roles are for under 3.
+  - The user can work there: remote open to their country or worldwide, a
+    bare "remote" at half weight, onsite or hybrid in their country, or a
+    visa or relocation mention for users open to relocating. A post naming
+    only countries the user left out never matches.
+  - `0.6 * role_fit + 0.25 * min(skills, 3)/3 + 0.15 * place_weight >= 0.5`.
+- A company the user dismissed is never matched again for that user.
+- Caps: at most 3 matches per user per UTC day, best first, and one per
+  company per user in 30 days. The same signal is never matched twice.
+
+## Tech stack
+
+Python 3.11+ (CI and Docker use 3.12), FastAPI, SQLAlchemy 2.0 async + asyncpg,
+Alembic, PostgreSQL (`intel` schema), arq on Redis, PyJWT (Ed25519), httpx; uv,
+pytest, ruff, mypy.
+
+## Getting started
+
+### Prerequisites
+
+Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL (CI uses 15), and
+Redis for the worker only. For real data, a running `inroad-sourcing` and an
+`inroad-api` to call this service.
+
+### Setup
 
 ```bash
 uv sync
-cp .env.example .env   # then fill in DATABASE_URL, REDIS_URL and the keys
-uv run python scripts/generate_service_keypair.py
+cp .env.example .env    # then set DATABASE_URL and the keys below
 uv run alembic upgrade head
-uv run uvicorn app.main:app --port 8002
-uv run arq app.jobs.worker.WorkerSettings
 ```
 
-The key pair script prints this service's `SERVICE_TOKEN_*` lines and the
-entry to add to `inroad-sourcing`'s `SERVICE_AUTH_TRUSTED_ISSUERS` (also add
-`inroad-intelligence` to sourcing's `SIGNAL_READ_CALLERS`). Add
-`inroad-api`'s public key to this service's `SERVICE_AUTH_TRUSTED_ISSUERS`.
-Set `OPPORTUNITY_MATCHING_ENABLED=true` to run the cron.
+### Configuration
 
-The full local stack (`inroad-docs/local/inroad-local.sh`) starts this
-service and its worker with the others.
+| Variable | Default | Purpose |
+|---|---|---|
+| `ENV` | `development` | `development`, `staging` or `production`. Outside development `DATABASE_URL` is required |
+| `LOG_LEVEL` | `INFO` | |
+| `DATABASE_URL` | empty | `postgresql+asyncpg://...` |
+| `REDIS_URL` | `redis://localhost:6379` | Worker only |
+| `ARQ_QUEUE_NAME` | `arq:intelligence` | Must not be empty or arq's shared `arq:queue` |
+| `SERVICE_AUTH_TRUSTED_ISSUERS` | empty | JSON list of public keys allowed to call this service; empty means 503 |
+| `INTELLIGENCE_CALLERS` | `[]` (example sets `["inroad-api"]`) | Callers allowed on `/v1` |
+| `SOURCING_BASE_URL` | empty (example `http://127.0.0.1:8001`) | Where the signal feed lives |
+| `SOURCING_TIMEOUT_SECONDS` | `15` | Not in `.env.example`; 0-60 |
+| `SERVICE_TOKEN_ISSUER` | `inroad-intelligence` | This service's own token identity |
+| `SERVICE_TOKEN_KEY_ID`, `SERVICE_TOKEN_PRIVATE_KEY` | empty | This service's signing key, for calling sourcing |
+| `SERVICE_TOKEN_LIFETIME_SECONDS` | `120` | Not in `.env.example`; 60-900 |
+| `OPPORTUNITY_MATCHING_ENABLED` | `false` | The cron does nothing unless `true` |
 
-## Tests
+### Keys
+
+Two key pairs are involved:
+
+- **Calls into this service.** `inroad-api` signs them. Its key pair comes from
+  `inroad-api`'s `scripts/generate_service_keypair.py`; put its public key entry
+  in this service's `SERVICE_AUTH_TRUSTED_ISSUERS`, e.g.
+  `[{"issuer": "inroad-api", "subjects": ["inroad-api"], "keys": {"<kid>": "<public key>"}}]`.
+  No script here mints a token by hand; tests build theirs in
+  `tests/support/service_tokens.py`.
+- **Calls to sourcing.** Run `uv run python scripts/generate_service_keypair.py`.
+  It prints this service's `SERVICE_TOKEN_*` lines and the entry to append to
+  `inroad-sourcing`'s `SERVICE_AUTH_TRUSTED_ISSUERS`. Also add
+  `inroad-intelligence` to sourcing's `SIGNAL_READ_CALLERS`.
+
+### Run
+
+```bash
+uv run uvicorn app.main:app --port 8002
+uv run arq app.jobs.worker.WorkerSettings    # needs Redis and OPPORTUNITY_MATCHING_ENABLED=true to do anything
+```
+
+The full local stack script in `inroad-docs` (`local/inroad-local.sh`) starts
+this service and its worker with the others.
+
+### Tests
 
 ```bash
 uv run pytest
@@ -74,13 +184,95 @@ uv run mypy app tests scripts
 uv run ruff check . && uv run ruff format --check .
 ```
 
-Tests use a real Postgres (`INTEL_TEST_DB_NAME`, default
-`inroad_intel_test`) in rolled-back transactions and never touch the network.
+Tests need Postgres only (no Redis). Using the server in `DATABASE_URL`, they
+create and migrate `inroad_intel_test` (override with `INTEL_TEST_DB_NAME`)
+and roll back each test's transaction. Non-loopback connections fail the test,
+sourcing is faked (`tests/support/fake_sourcing.py`), and keys, trusted
+issuers and matching are off whatever `.env` holds. CI runs the same checks.
 
-## Docker
+### Docker
 
 ```bash
 docker build -t inroad-intelligence .
 docker run --env-file .env -p 8002:8002 inroad-intelligence
 docker run --env-file .env inroad-intelligence arq app.jobs.worker.WorkerSettings
+docker run --env-file .env inroad-intelligence alembic upgrade head
 ```
+
+## Project structure
+
+One package per feature, each with its own `router.py`, `service.py`,
+`repository.py`, `models.py` and `schemas.py`. Tests mirror `app/`.
+
+```
+app/core/            settings, database, models base, errors, logging, pagination, security/
+app/health/          GET /health
+app/profiles/        opted-in users' snapshots
+app/opportunities/   sourcing's signal feed: client, ingest, stored copies
+app/matching/        scoring and fit rules, caps, matches and feedback
+app/ratings/         rated roles and the preferences learned from them
+app/queries/         runs a catalog query's filters for a user, ranked by profile and preferences
+app/jobs/            the arq worker and its cron
+alembic/versions/    migrations, `intel` schema only
+scripts/             key pair generator, malware-scan hooks
+tests/support/       token, factory and fake-sourcing helpers
+```
+
+## Known gaps
+
+- No data on its own: without `inroad-sourcing`'s feed there is nothing to
+  match, and without `inroad-api` nobody pushes profiles or reads matches.
+- Matching only covers hiring posts and saved companies; other signal types
+  from unsaved companies are ignored.
+- The fit rules duplicate `inroad-api`'s `match_fit`; a change has to be made
+  in both.
+
+## Contributing
+
+There is no CONTRIBUTING.md in this repo; the shared guide is in
+[inroad-api](https://github.com/Inroad-Ai/inroad-api/blob/staging/CONTRIBUTING.md).
+Issues labelled `good first issue` are a good place to start. Run
+`bash scripts/install-malware-hooks.sh` once after cloning.
+
+## Security
+
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+---
+
+<p align="center">
+  <a href="https://www.devweekends.com/dwosi">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://www.devweekends.com/brand/dw-wordmark-white.png">
+      <img alt="Dev Weekends" src="https://www.devweekends.com/brand/dw-wordmark-black.png" height="32">
+    </picture>
+  </a>
+</p>
+
+<p align="center">
+  <strong>Inroad is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
+</p>
+
+<p align="center">
+  <a href="https://devweekends.com/">Website</a> ·
+  <a href="https://www.devweekends.com/dwosi">DWOSI</a> ·
+  <a href="https://www.linkedin.com/company/devweekends/">LinkedIn</a> ·
+  <a href="https://www.instagram.com/devweekends">Instagram</a> ·
+  <a href="https://www.youtube.com/@devweekends">YouTube</a> ·
+  <a href="https://discord.gg/Cy7Rgkf4Up">Discord</a>
+</p>
+
+<p align="center">
+  Maintained by <strong>Abdul Moiz</strong> ·
+  <a href="https://github.com/Abdul-Moiz31">GitHub</a> ·
+  <a href="https://www.linkedin.com/in/im-abdulmoiz/">LinkedIn</a> ·
+  <a href="https://medium.com/@iam-abdulmoiz">Medium</a> ·
+  <a href="https://iamabdul-moiz.vercel.app/">Portfolio</a><br>
+  <a href="mailto:abdul.moiz@devweekends.com">abdul.moiz@devweekends.com</a> ·
+  <a href="mailto:abdulmoiz3140@gmail.com">abdulmoiz3140@gmail.com</a>
+</p>
