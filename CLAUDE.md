@@ -101,6 +101,15 @@ pair with `uv run python scripts/generate_service_keypair.py`.
 
 Validation errors never echo the request body: a snapshot is user data.
 
+## Admin endpoints
+
+`app/admin/` serves `/internal/admin/*` to the admin deployment of
+`inroad-api` only (`ADMIN_CALLERS`, `admin:read` / `admin:write`): today's
+totals, one user's feed, and deleting one user's snapshot, matches and
+feedback. It reads through the other features' repositories, never their
+tables. Write routes require the `Inroad-Admin-Actor` and
+`Inroad-Admin-Reason` headers.
+
 ## Database rules
 
 - PostgreSQL through SQLAlchemy 2.0 async and asyncpg.

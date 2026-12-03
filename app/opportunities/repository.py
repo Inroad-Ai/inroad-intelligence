@@ -77,3 +77,8 @@ async def advance_feed(db: AsyncSession, *, name: str, to: datetime) -> None:
             set_={"position_at": furthest, "updated_at": func.now()},
         )
     )
+
+
+async def count_ingested_since(db: AsyncSession, *, since: datetime) -> int:
+    query = select(func.count()).select_from(Opportunity).where(Opportunity.ingested_at >= since)
+    return int(await db.scalar(query) or 0)

@@ -17,6 +17,10 @@ from tests.support.service_tokens import Issuer, bearer, trusted
 ADMIN = Issuer("inroad-admin", "k-admin")
 
 
+def test_admin_rebuild_route_is_not_published() -> None:
+    assert "/internal/admin/users/{user_id}/rebuild" not in app.openapi()["paths"]
+
+
 @pytest.mark.asyncio
 async def test_admin_delete_removes_profile_and_matches_idempotently(
     api_client, db_session, monkeypatch
@@ -60,33 +64,3 @@ async def test_admin_delete_requires_write_scope_and_attribution(api_client, mon
 
     assert read_only.status_code == 403
     assert missing_attribution.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_admin_rebuild_replaces_the_derived_feed_and_marks_profile_current(
-    api_client, db_session, monkeypatch
-):
-    user_id = await opted_in(db_session)
-    await matched(db_session, user_id)
-    await db_session.flush()
-    old_match_id = await db_session.scalar(select(Match.id).where(Match.user_id == user_id))
-    app.dependency_overrides[get_service_auth] = lambda: build_binding(trusted(ADMIN.entry()))
-    monkeypatch.setattr(settings, "admin_callers", ["inroad-admin"])
-
-    response = await api_client.post(
-        f"/internal/admin/users/{user_id}/rebuild",
-        headers={
-            **bearer("admin:write", ADMIN),
-            "Inroad-Admin-Actor": str(uuid4()),
-            "Inroad-Admin-Reason": "operations",
-        },
-    )
-
-    assert response.status_code == 204
-    profile = await db_session.get(Profile, user_id)
-    assert profile is not None and profile.matched_at is not None
-    # The fixture includes a current matching opportunity. Its old derived
-    # match is removed and a new one is scored from the current opportunity.
-    assert await db_session.scalar(select(func.count()).select_from(Match)) == 1
-    new_match_id = await db_session.scalar(select(Match.id).where(Match.user_id == user_id))
-    assert new_match_id != old_match_id

@@ -4,6 +4,7 @@ signed tokens and a scripted sourcing."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from inspect import unwrap
 
 import httpx
 import pytest
@@ -74,7 +75,7 @@ async def test_a_feed_failure_still_backfills_new_profiles(db_session, monkeypat
 
 def test_the_worker_runs_ingest_and_match_every_ten_minutes_one_at_a_time():
     (cron,) = WorkerSettings.cron_jobs
-    assert cron.coroutine is job.ingest_and_match
+    assert unwrap(cron.coroutine) is job.ingest_and_match
     assert cron.minute == {0, 10, 20, 30, 40, 50}
     assert (cron.unique, cron.job_id, cron.run_at_startup) == (True, job.JOB_ID, False)
     assert WorkerSettings.queue_name not in ("", "arq:queue")

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,10 @@ async def remove(db: AsyncSession, *, user_id: UUID) -> None:
 
 async def all_profiles(db: AsyncSession) -> Sequence[Profile]:
     return (await db.execute(select(Profile).order_by(Profile.user_id))).scalars().all()
+
+
+async def count(db: AsyncSession) -> int:
+    return int(await db.scalar(select(func.count()).select_from(Profile)) or 0)
 
 
 async def needing_backfill(db: AsyncSession) -> Sequence[Profile]:
