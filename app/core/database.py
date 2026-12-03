@@ -29,3 +29,11 @@ async def db_clock(db: AsyncSession) -> datetime:
     long transaction, and one clock for every worker."""
     value: datetime = await db.scalar(select(func.clock_timestamp()))  # type: ignore[assignment]
     return value
+
+
+async def ping_database() -> bool:
+    from sqlalchemy import text
+
+    async with engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))
+    return True

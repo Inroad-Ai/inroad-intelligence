@@ -4,6 +4,7 @@ the match feed inroad-api reads, a deliberate cross-user read."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -124,3 +125,19 @@ async def delete_for_user(db: AsyncSession, *, user_id: UUID) -> None:
     """Feedback first: it references the matches."""
     await db.execute(delete(Feedback).where(Feedback.user_id == user_id))
     await db.execute(delete(Match).where(Match.user_id == user_id))
+
+
+async def recent_for_user(db: AsyncSession, *, user_id: UUID, limit: int) -> Sequence[Match]:
+    query = (
+        select(Match)
+        .where(Match.user_id == user_id)
+        .order_by(Match.created_at.desc(), Match.id.desc())
+        .limit(limit)
+    )
+    return (await db.execute(query)).scalars().all()
+
+
+async def count_created_since(db: AsyncSession, *, since: datetime) -> int:
+    """Across users, for admin totals only."""
+    query = select(func.count()).select_from(Match).where(Match.created_at >= since)
+    return int(await db.scalar(query) or 0)
