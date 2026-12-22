@@ -3,11 +3,11 @@ name = "inroad-intelligence"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.115.0",
+    "fastapi>=0.168.3",
     "uvicorn[standard]>=0.53.0",
-    "httpx>=0.27.0",
-    "pydantic>=2.9.0",
-    "pydantic-settings>=2.5.0",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
     "python-dotenv>=1.0.0",
     # Database
     "sqlalchemy[asyncio]>=2.0.35",
@@ -16,15 +16,15 @@ dependencies = [
     # Background jobs
     "arq>=0.28.0",
     # A-03 service tokens: verify inroad-api's, sign our own for inroad-sourcing.
-    "pyjwt[crypto]==2.15.0",
+    "pyjwt[crypto]==2.15.1",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3.0",
-    "pytest-asyncio>=1.4.0",
-    "ruff>=0.16.0",
-    "mypy>=1.14.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
 ]
 
 [tool.ruff]
