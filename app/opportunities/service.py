@@ -1,5 +1,5 @@
 """Reads inroad-sourcing's signal feed into `opportunities`
-(inroad-docs opportunity-feed.md 3.1). Each run starts a lookback before
+(inroad-docs docs/architecture/services/intelligence.md). Each run starts a lookback before
 the newest item seen, because a row can commit behind a reader's position;
 re-read items change nothing but whether they are current."""
 

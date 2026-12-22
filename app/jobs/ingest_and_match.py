@@ -1,5 +1,5 @@
 """The arq cron that reads inroad-sourcing's signal feed and turns it into
-matches (inroad-docs opportunity-feed.md section 5). Every 10 minutes; does
+matches (inroad-docs docs/architecture/services/intelligence.md). Every 10 minutes; does
 nothing unless OPPORTUNITY_MATCHING_ENABLED. One run at a time: its fixed
 job id keeps arq from queueing a second while one is queued or running, and
 everything it writes is safe to repeat."""
