@@ -1,5 +1,5 @@
 """Turns opportunities into matches for opted-in users, within the caps
-(inroad-docs opportunity-feed.md section 4): at most DAILY_CAP a user per
+(inroad-docs docs/architecture/services/intelligence.md): at most DAILY_CAP a user per
 UTC day, best first; one per (user, company) per COMPANY_COOLDOWN; never a
 company the user dismissed; never the same opportunity twice. Also serves
 the matches and takes feedback for inroad-api."""

@@ -4,8 +4,7 @@ Revision ID: a0b7f359108a
 Revises:
 Create Date: 2026-10-26 23:30:00.000000
 
-The opportunity feed's first tables (inroad-docs
-docs/architecture/opportunity-feed.md section 6), all in the `intel`
+The opportunity feed's first tables (inroad-docs docs/architecture/services/intelligence.md), all in the `intel`
 schema. profiles, matches and feedback hold user data and carry user_id;
 opportunities and feed_cursors hold only public data.
 """

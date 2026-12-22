@@ -1,5 +1,5 @@
-"""The minimal profile snapshot inroad-api pushes (inroad-docs
-opportunity-feed.md 3.2): no resume text, history, contact details or name.
+"""The minimal profile snapshot inroad-api pushes: no resume text, history, contact details
+or name (inroad-docs docs/architecture/services/intelligence.md).
 Years of experience is one number inroad-api works out from the history;
 excluded countries are the ISO codes of places the user never wants roles in."""
 

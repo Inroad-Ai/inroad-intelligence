@@ -1,5 +1,5 @@
 """Whether one opportunity is worth one user's attention, and why
-(inroad-docs docs/architecture/opportunity-feed.md section 4). Pure: no
+(inroad-docs docs/architecture/services/intelligence.md). Pure: no
 database, no network. This function is the one place a learned ranker
 would replace; everything around it only needs a score and its reasons.
 

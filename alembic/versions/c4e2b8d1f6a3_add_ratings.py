@@ -6,7 +6,7 @@ Create Date: 2026-11-05 12:00:00.000000
 
 A user's ratings of roles and companies, with the facts of what was rated
 and never their profile, for learning their preferences (inroad-docs
-docs/proposals/match-ratings-2026-11-05.md). User data: carries user_id.
+inroad-docs docs/architecture/services/intelligence.md). User data: carries user_id.
 """
 
 from typing import Sequence, Union
