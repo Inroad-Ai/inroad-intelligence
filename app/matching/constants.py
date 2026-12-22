@@ -5,7 +5,7 @@ from enum import StrEnum
 
 HIRING = "hiring_announcement"
 
-# Caps (inroad-docs opportunity-feed.md section 4).
+# Caps (inroad-docs docs/architecture/services/intelligence.md).
 DAILY_CAP = 3
 COMPANY_COOLDOWN = timedelta(days=30)
 # A new profile is scored against what is still current: the hiring window.
