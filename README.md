@@ -1,59 +1,60 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/inroad-logo-dark.png">
-    <img alt="Inroad" src=".github/assets/inroad-logo-light.png" height="56">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/introlee-logo-dark.png">
+    <img alt="IntroLee" src=".github/assets/introlee-logo-light.png" height="56">
   </picture>
 </p>
 
-<h3 align="center">inroad-intelligence</h3>
+<h3 align="center">introlee-intelligence</h3>
 
 <p align="center">
-  Inroad's matching service: public company signals scored against opted-in profiles.
+  IntroLee's matching service: public company signals scored against opted-in profiles.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Inroad-Ai/inroad-docs">Docs</a> ·
-  <a href="https://github.com/Inroad-Ai/inroad-intelligence/issues">Issues</a> ·
-  <a href="https://github.com/Inroad-Ai/inroad-api/blob/staging/CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://introlee.com">introlee.com</a> ·
+  <a href="https://github.com/IntroLee-Ai/introlee-docs">Docs</a> ·
+  <a href="https://github.com/IntroLee-Ai/introlee-intelligence/issues">Issues</a> ·
+  <a href="https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md">Contributing</a> ·
   <a href="https://www.devweekends.com/dwosi">DWOSI</a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--Apache--2.0-blue" alt="FSL-1.1-Apache-2.0 license"></a>
-  <a href="https://github.com/Inroad-Ai/inroad-intelligence/actions/workflows/ci.yml"><img src="https://github.com/Inroad-Ai/inroad-intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/IntroLee-Ai/introlee-intelligence/actions/workflows/ci.yml"><img src="https://github.com/IntroLee-Ai/introlee-intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://www.devweekends.com/dwosi"><img src="https://img.shields.io/badge/part%20of-DWOSI-f2a91c" alt="Part of DWOSI"></a>
 </p>
 
 
-Inroad's matching service. It reads public company signals from
-`inroad-sourcing`, scores each new one against every opted-in user's profile
+IntroLee's matching service. It reads public company signals from
+`introlee-sourcing`, scores each new one against every opted-in user's profile
 snapshot, and keeps the best as matches with reasons a person can check.
 
-Inroad is a platform for job seekers: you build a profile once, and it finds
+IntroLee is a platform for job seekers: you build a profile once, and it finds
 companies that fit you, researches each one, and drafts the outreach. This
 repo decides which public opportunities are worth a user's attention.
 
 ## How it fits
 
 ```
-inroad-web (Next.js) ──> inroad-api (FastAPI + arq worker) ──> inroad-sourcing (public company data)
-                                     └──> inroad-intelligence (opportunity feed) ──> inroad-sourcing
+introlee-web (Next.js) ──> introlee-api (FastAPI + arq worker) ──> introlee-sourcing (public company data)
+                                     └──> introlee-intelligence (opportunity feed) ──> introlee-sourcing
 ```
 
-- Only [`inroad-api`](https://github.com/Inroad-Ai/inroad-api) calls this
+- Only [`introlee-api`](https://github.com/IntroLee-Ai/introlee-api) calls this
   service, never the browser. It pushes profile snapshots for users who opted
   in, pulls new matches, and forwards what the user did with them. This
-  service never calls `inroad-api`.
+  service never calls `introlee-api`.
 - A snapshot holds target roles, skills, location, work preference, saved
   company domains, years of experience (one number) and countries the user
   left out. Never resume text, work history, name or contact details; any
   extra field is rejected.
-- It reads [`inroad-sourcing`](https://github.com/Inroad-Ai/inroad-sourcing)'s
+- It reads [`introlee-sourcing`](https://github.com/IntroLee-Ai/introlee-sourcing)'s
   signal feed (`GET /v1/company-signals/feed`) with its own signed token. It
   fetches nothing else from the outside world.
 
-Also see [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) and the design in
-[intelligence service](https://github.com/Inroad-Ai/inroad-docs/blob/main/docs/architecture/services/intelligence.md).
+Also see [`introlee-web`](https://github.com/IntroLee-Ai/introlee-web) and the design in
+[intelligence service](https://github.com/IntroLee-Ai/introlee-docs/blob/main/docs/architecture/services/intelligence.md).
 
 ## What it does
 
@@ -63,17 +64,17 @@ Also see [`inroad-web`](https://github.com/Inroad-Ai/inroad-web) and the design 
   (idempotent by user and signal). New or changed profiles are also scored
   against the last 45 days of current signals. The cron does nothing unless
   `OPPORTUNITY_MATCHING_ENABLED=true`.
-- **Learning from ratings.** `inroad-api` sends the facts of roles a user rated
+- **Learning from ratings.** `introlee-api` sends the facts of roles a user rated
   up or down (domain, role family, skills, country, workplace, level, reasons).
   This service returns the patterns in them as plain counted rules. A pattern
-  needs at least 2 ratings agreeing and none contradicting. `inroad-api`
+  needs at least 2 ratings agreeing and none contradicting. `introlee-api`
   applies them.
 
 No LLM and no paid APIs: every rule is plain Python you can read and test.
 
 ## API
 
-Every `/v1` route needs a service token from `inroad-api`: an Ed25519 JWT
+Every `/v1` route needs a service token from `introlee-api`: an Ed25519 JWT
 checked against `SERVICE_AUTH_TRUSTED_ISSUERS`, audience
 `inroad-intelligence`, caller listed in `INTELLIGENCE_CALLERS`, and the
 route's scope. With no trusted issuers configured, every `/v1` route answers
@@ -122,8 +123,8 @@ pytest, ruff, mypy.
 ### Prerequisites
 
 Python 3.11+, [uv](https://docs.astral.sh/uv/), PostgreSQL (CI uses 15), and
-Redis for the worker only. For real data, a running `inroad-sourcing` and an
-`inroad-api` to call this service.
+Redis for the worker only. For real data, a running `introlee-sourcing` and an
+`introlee-api` to call this service.
 
 ### Setup
 
@@ -155,8 +156,8 @@ uv run alembic upgrade head
 
 Two key pairs are involved:
 
-- **Calls into this service.** `inroad-api` signs them. Its key pair comes from
-  `inroad-api`'s `scripts/generate_service_keypair.py`; put its public key entry
+- **Calls into this service.** `introlee-api` signs them. Its key pair comes from
+  `introlee-api`'s `scripts/generate_service_keypair.py`; put its public key entry
   in this service's `SERVICE_AUTH_TRUSTED_ISSUERS`, e.g.
   `[{"issuer": "inroad-api", "subjects": ["inroad-api"], "keys": {"<kid>": "<public key>"}}]`.
   No script here mints a token by hand; tests build theirs in
@@ -173,7 +174,7 @@ uv run uvicorn app.main:app --port 8002
 uv run arq app.jobs.worker.WorkerSettings    # needs Redis and OPPORTUNITY_MATCHING_ENABLED=true to do anything
 ```
 
-The full local stack script in `inroad-docs` (`local/inroad-local.sh`) starts
+The full local stack script in `introlee-docs` (`local/introlee-local.sh`) starts
 this service and its worker with the others.
 
 ### Tests
@@ -193,10 +194,10 @@ issuers and matching are off whatever `.env` holds. CI runs the same checks.
 ### Docker
 
 ```bash
-docker build -t inroad-intelligence .
-docker run --env-file .env -p 8002:8002 inroad-intelligence
-docker run --env-file .env inroad-intelligence arq app.jobs.worker.WorkerSettings
-docker run --env-file .env inroad-intelligence alembic upgrade head
+docker build -t introlee-intelligence .
+docker run --env-file .env -p 8002:8002 introlee-intelligence
+docker run --env-file .env introlee-intelligence arq app.jobs.worker.WorkerSettings
+docker run --env-file .env introlee-intelligence alembic upgrade head
 ```
 
 ## Project structure
@@ -220,17 +221,17 @@ tests/support/       token, factory and fake-sourcing helpers
 
 ## Known gaps
 
-- No data on its own: without `inroad-sourcing`'s feed there is nothing to
-  match, and without `inroad-api` nobody pushes profiles or reads matches.
+- No data on its own: without `introlee-sourcing`'s feed there is nothing to
+  match, and without `introlee-api` nobody pushes profiles or reads matches.
 - Matching only covers hiring posts and saved companies; other signal types
   from unsaved companies are ignored.
-- The fit rules duplicate `inroad-api`'s `match_fit`; a change has to be made
+- The fit rules duplicate `introlee-api`'s `match_fit`; a change has to be made
   in both.
 
 ## Contributing
 
 There is no CONTRIBUTING.md in this repo; the shared guide is in
-[inroad-api](https://github.com/Inroad-Ai/inroad-api/blob/staging/CONTRIBUTING.md).
+[introlee-api](https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md).
 Issues labelled `good first issue` are a good place to start. Run
 `bash scripts/install-malware-hooks.sh` once after cloning.
 
@@ -240,9 +241,9 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Inroad is source-available, not open source. The code is licensed under the [Functional Source License, Version 1.1, Apache 2.0 Future License](LICENSE) (FSL-1.1-Apache-2.0). You may read, run, modify and contribute to it for any purpose except a Competing Use, meaning a commercial product or service that substitutes for Inroad. Two years after each release, that release becomes available under Apache-2.0.
+IntroLee is source-available, not open source. The code is licensed under the [Functional Source License, Version 1.1, Apache 2.0 Future License](LICENSE) (FSL-1.1-Apache-2.0). You may read, run, modify and contribute to it for any purpose except a Competing Use, meaning a commercial product or service that substitutes for IntroLee. Two years after each release, that release becomes available under Apache-2.0.
 
-The Inroad name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md). Dependency licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
+The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md). Dependency licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
 
 ---
 
@@ -256,7 +257,7 @@ The Inroad name and logo are not covered by the license: see [TRADEMARKS.md](TRA
 </p>
 
 <p align="center">
-  <strong>Inroad is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  <strong>IntroLee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
   DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
 </p>
 

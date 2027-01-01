@@ -1,15 +1,15 @@
-# inroad-intelligence
+# introlee-intelligence
 
-The matching service of Inroad. It reads public company signals from
-`inroad-sourcing`, scores them against the profile snapshots of opted-in users
+The matching service of IntroLee. It reads public company signals from
+`introlee-sourcing`, scores them against the profile snapshots of opted-in users
 with deterministic rules, and keeps the best as matches with reasons a person
 can check. It also learns plain counted preferences from ratings, and ranks
 catalog query results for one user.
 
-It is called only by `inroad-api`, never by a browser. It calls only
-`inroad-sourcing`, and never `inroad-api`. It does not own users, auth,
+It is called only by `introlee-api`, never by a browser. It calls only
+`introlee-sourcing`, and never `introlee-api`. It does not own users, auth,
 notifications, scraping or outreach. If a task needs one of those, stop and
-flag it. Design and contracts: `inroad-docs docs/architecture/services/intelligence.md`
+flag it. Design and contracts: `introlee-docs docs/architecture/services/intelligence.md`
 and `docs/decisions/0001`, `0002`, `0007` and `0011`. Read them before changing
 a scoring rule, a route or a table.
 
@@ -32,7 +32,7 @@ PostgreSQL (CI uses 15). Redis is needed only to run the worker, not for tests.
 | Type check | `uv run mypy app tests scripts` |
 | Full tests | `uv run pytest` |
 | One test | `uv run pytest tests/matching/test_scoring.py::test_name` |
-| Docker | `docker build -t inroad-intelligence .` |
+| Docker | `docker build -t introlee-intelligence .` |
 
 CI (`.github/workflows/ci.yml`) runs, in order: gitleaks secret scan,
 `uv sync --frozen`, `ruff check .`, `ruff format --check .`,
@@ -118,7 +118,7 @@ Scoring and matching (the heart of this service):
   `BACKFILL_WINDOW`). Do not scatter or hard-code a second copy. Changing a cap
   or weight needs a test that shows the old and new behaviour and an update to
   the architecture page and README.
-- `fit.py` mirrors the `match_fit` rules in `inroad-api`. Change both together.
+- `fit.py` mirrors the `match_fit` rules in `introlee-api`. Change both together.
 - Learned preferences (`app/ratings/learning.py`) need at least `MIN_EVIDENCE`
   agreeing ratings and none contradicting. Keep it pure and deterministic.
 - `app/queries/scoring.py` builds on `matching/scoring.py` and must stay pure.
@@ -160,7 +160,7 @@ API design:
 
 - Every route has Pydantic request and response models, an explicit status
   code, and an entry in the OpenAPI schema, which is the contract with
-  `inroad-api`. Errors use one shape: `{"error": {"code", "message", "details"}}`.
+  `introlee-api`. Errors use one shape: `{"error": {"code", "message", "details"}}`.
 - Reject unknown fields on inbound payloads (`extra="forbid"`). A snapshot with
   an extra field is a 4xx, not silently accepted.
 - Validation errors never echo the request body, because it is user data.
@@ -205,7 +205,7 @@ Dependencies:
 
 ## Security and privacy
 
-- Every `/v1` route needs a service token from `inroad-api`: an Ed25519 JWT
+- Every `/v1` route needs a service token from `introlee-api`: an Ed25519 JWT
   verified against `SERVICE_AUTH_TRUSTED_ISSUERS`, audience
   `inroad-intelligence`, the caller listed in `INTELLIGENCE_CALLERS`, and the
   route's scope (`profiles:write`, `matches:read`, `feedback:write`,
@@ -213,8 +213,8 @@ Dependencies:
   configured, every authenticated route answers 503. Never add a path that
   admits a request without a verified token. `/health` is the only open route.
 - Toward sourcing, this service signs its own token (issuer
-  `inroad-intelligence`, scope `signals:read`). The private key belongs to this
-  service only and is never shared. See `inroad-docs docs/architecture/service-auth.md`.
+  `introlee-intelligence`, scope `signals:read`). The private key belongs to this
+  service only and is never shared. See `introlee-docs docs/architecture/service-auth.md`.
 - Minimal profile snapshot. It holds only target roles, skills, location, work
   preference, saved company domains, years worked (one number) and excluded
   country codes. Never resume text, work history, name, email or contact
@@ -249,19 +249,19 @@ Dependencies:
   changed, why, and how you tested it. Reply to every review comment, push
   fixes as new commits, and do not force-push after review starts.
 - CI must be green. Never use `--no-verify`. Never force-push a shared branch.
-- Shared rules for every Inroad repo are in `inroad-api`'s `CONTRIBUTING.md`.
+- Shared rules for every IntroLee repo are in `introlee-api`'s `CONTRIBUTING.md`.
 
 ## Documentation
 
 Update docs in the same PR as the code:
 
 - A rule, cap, weight, route, scope or table change: the architecture page
-  `inroad-docs docs/architecture/services/intelligence.md`, and the README
+  `introlee-docs docs/architecture/services/intelligence.md`, and the README
   sections "API" and "How matching works".
 - A new service-wide decision (data crossing a boundary, auth, a new store):
-  a new ADR in `inroad-docs docs/decisions/`.
+  a new ADR in `introlee-docs docs/decisions/`.
 - A new or changed env variable: `.env.example` and the README config table.
-- A new route or schema: it must appear in OpenAPI, which `inroad-api` reads.
+- A new route or schema: it must appear in OpenAPI, which `introlee-api` reads.
 
 ## Definition of done
 
@@ -278,7 +278,7 @@ Update docs in the same PR as the code:
 
 - Do not call an LLM or a paid API from this service, and do not add embeddings.
   Matching and querying stay deterministic and readable.
-- Do not call `inroad-api` or anything but `inroad-sourcing`. The API pushes
+- Do not call `introlee-api` or anything but `introlee-sourcing`. The API pushes
   snapshots and pulls matches, so there is no call cycle.
 - Do not store resume text, work history, names or contact details.
 - Do not call `create_all`, add a foreign key to another schema, or write
