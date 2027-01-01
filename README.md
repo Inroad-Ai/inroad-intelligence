@@ -13,15 +13,15 @@
 
 <p align="center">
   <a href="https://introlee.com">introlee.com</a> ·
-  <a href="https://github.com/IntroLee-Ai/introlee-docs">Docs</a> ·
-  <a href="https://github.com/IntroLee-Ai/introlee-intelligence/issues">Issues</a> ·
-  <a href="https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://github.com/Introlee/introlee-docs">Docs</a> ·
+  <a href="https://github.com/Introlee/introlee-intelligence/issues">Issues</a> ·
+  <a href="https://github.com/Introlee/introlee-api/blob/staging/CONTRIBUTING.md">Contributing</a> ·
   <a href="https://www.devweekends.com/dwosi">DWOSI</a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-FSL--1.1--Apache--2.0-blue" alt="FSL-1.1-Apache-2.0 license"></a>
-  <a href="https://github.com/IntroLee-Ai/introlee-intelligence/actions/workflows/ci.yml"><img src="https://github.com/IntroLee-Ai/introlee-intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/Introlee/introlee-intelligence/actions/workflows/ci.yml"><img src="https://github.com/Introlee/introlee-intelligence/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://www.devweekends.com/dwosi"><img src="https://img.shields.io/badge/part%20of-DWOSI-f2a91c" alt="Part of DWOSI"></a>
 </p>
 
@@ -41,7 +41,7 @@ introlee-web (Next.js) ──> introlee-api (FastAPI + arq worker) ──> intro
                                      └──> introlee-intelligence (opportunity feed) ──> introlee-sourcing
 ```
 
-- Only [`introlee-api`](https://github.com/IntroLee-Ai/introlee-api) calls this
+- Only [`introlee-api`](https://github.com/Introlee/introlee-api) calls this
   service, never the browser. It pushes profile snapshots for users who opted
   in, pulls new matches, and forwards what the user did with them. This
   service never calls `introlee-api`.
@@ -49,12 +49,12 @@ introlee-web (Next.js) ──> introlee-api (FastAPI + arq worker) ──> intro
   company domains, years of experience (one number) and countries the user
   left out. Never resume text, work history, name or contact details; any
   extra field is rejected.
-- It reads [`introlee-sourcing`](https://github.com/IntroLee-Ai/introlee-sourcing)'s
+- It reads [`introlee-sourcing`](https://github.com/Introlee/introlee-sourcing)'s
   signal feed (`GET /v1/company-signals/feed`) with its own signed token. It
   fetches nothing else from the outside world.
 
-Also see [`introlee-web`](https://github.com/IntroLee-Ai/introlee-web) and the design in
-[intelligence service](https://github.com/IntroLee-Ai/introlee-docs/blob/main/docs/architecture/services/intelligence.md).
+Also see [`introlee-web`](https://github.com/Introlee/introlee-web) and the design in
+[intelligence service](https://github.com/Introlee/introlee-docs/blob/main/docs/architecture/services/intelligence.md).
 
 ## What it does
 
@@ -231,7 +231,7 @@ tests/support/       token, factory and fake-sourcing helpers
 ## Contributing
 
 There is no CONTRIBUTING.md in this repo; the shared guide is in
-[introlee-api](https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md).
+[introlee-api](https://github.com/Introlee/introlee-api/blob/staging/CONTRIBUTING.md).
 Issues labelled `good first issue` are a good place to start. Run
 `bash scripts/install-malware-hooks.sh` once after cloning.
 

@@ -2,7 +2,7 @@
 
 Thanks for helping out. Please read this once before opening a pull request.
 The shared rules for every IntroLee repo (branch flow, hooks, commit messages)
-live in [introlee-api's guide](https://github.com/IntroLee-Ai/introlee-api/blob/staging/CONTRIBUTING.md).
+live in [introlee-api's guide](https://github.com/Introlee/introlee-api/blob/staging/CONTRIBUTING.md).
 This file covers what is specific to this repo.
 
 ## Branches
@@ -16,7 +16,7 @@ This file covers what is specific to this repo.
 You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/IntroLee-Ai/introlee-intelligence.git
+git clone https://github.com/Introlee/introlee-intelligence.git
 cd introlee-intelligence
 uv sync
 cp .env.example .env     # fill in the values the README lists
