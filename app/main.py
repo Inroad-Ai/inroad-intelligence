@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.admin_panel.router import router as admin_panel_router
 from app.core.database import engine
 from app.core.errors import AppError, error_body
 from app.core.logging import RequestLoggingMiddleware, configure_logging, exception_fields
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(RequestLoggingMiddleware)
     app.include_router(health_router)
+    app.include_router(admin_panel_router)
     app.include_router(profiles_router)
     app.include_router(matching_router)
     app.include_router(ratings_router)

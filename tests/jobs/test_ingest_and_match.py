@@ -8,16 +8,19 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 from pydantic import SecretStr
+from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import select
 
 from app.core.security.service_tokens import generate_keypair
 from app.core.settings import settings
 from app.jobs import ingest_and_match as job
+from app.jobs import last_build
 from app.jobs.worker import WorkerSettings
 from app.matching import service as matching
 from app.matching.models import Match
 from app.opportunities.client import SourcingFeedClient
 from tests.support.factories import opportunity, opted_in, savepoint_sessions, store
+from tests.support.fake_redis import FakeRedis
 from tests.support.fake_sourcing import BASE, FakeFeed, feed_item
 
 
@@ -78,3 +81,30 @@ def test_the_worker_runs_ingest_and_match_every_ten_minutes_one_at_a_time():
     assert cron.minute == {0, 10, 20, 30, 40, 50}
     assert (cron.unique, cron.job_id, cron.run_at_startup) == (True, job.JOB_ID, False)
     assert WorkerSettings.queue_name not in ("", "arq:queue")
+
+
+async def test_each_build_notes_how_it_ended(monkeypatch):
+    redis = FakeRedis()
+    await job.ingest_and_match({"redis": redis, "job_try": 1})
+    done = await last_build.load(redis)
+    assert done is not None
+    assert (done.success, done.report) == (True, {"enabled": False})
+
+    async def fail() -> dict[str, object]:
+        raise ValueError("a user's data")
+
+    monkeypatch.setattr(job, "_build", fail)
+    with pytest.raises(ValueError):
+        await job.ingest_and_match({"redis": redis, "job_try": 2})
+    failed = await last_build.load(redis)
+    assert failed is not None
+    assert (failed.success, failed.error, failed.job_try) == (False, "ValueError", 2)
+    assert "data" not in failed.model_dump_json()
+
+
+async def test_a_note_that_cannot_be_kept_does_not_fail_the_build():
+    class Down(FakeRedis):
+        async def set(self, key, value, ex=None):  # type: ignore[no-untyped-def]
+            raise RedisConnectionError("down")
+
+    assert await job.ingest_and_match({"redis": Down()}) == {"enabled": False}

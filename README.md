@@ -42,8 +42,8 @@ introlee-web (Next.js) ──> introlee-api (FastAPI + arq worker) ──> intro
 ```
 
 - Only [`introlee-api`](https://github.com/Introlee/introlee-api) calls this
-  service, never the browser. It pushes profile snapshots for users who opted
-  in, pulls new matches, and forwards what the user did with them. This
+  service, never the browser; its admin deployment signs as `inroad-admin`.
+  It pushes profile snapshots for users who opted in, pulls new matches, and forwards what the user did with them. This
   service never calls `introlee-api`.
 - A snapshot holds target roles, skills, location, work preference, saved
   company domains, years of experience (one number) and countries the user
@@ -90,6 +90,18 @@ route's scope. With no trusted issuers configured, every `/v1` route answers
 | `GET /v1/preferences/{user_id}` | `preferences:read` | What the ratings say: companies, skills, role families, countries and workplaces to avoid or prefer, with the count behind each |
 | `POST /v1/query-results` | `queries:read` | Runs a sourcing catalog query's filters for one user over the stored opportunities, one ranked row per company with reasons. The body may carry the caller's profile snapshot, which is used for ranking and kept when it changed; without one the stored copy is used. A `source` filter (a public register such as `sec_edgar`) keeps only companies that register named, read from sourcing's `GET /v1/register-discoveries/feed`; if that feed is down the call is a 503 rather than unfiltered results. A `visa` filter (`uk_sponsor` or `nl_sponsor`) keeps only domains on that sponsor register, read from sourcing's `GET /v1/visa-sponsors/domains`, with the same 503 rule |
 | `GET /health` | none | `{"status": "ok"}` |
+
+The admin routes are for the IntroLee admin panel. Only a token whose subject is
+`inroad-admin` opens them, whatever `INTELLIGENCE_CALLERS` holds, and they return
+counts, times and job states, never a user's data. They read the worker's Redis
+and answer 503 `queue_unavailable` when it is down.
+
+| Route | Scope | What it does |
+|---|---|---|
+| `GET /admin/v1/status` | `admin:read` | Jobs waiting and running, and whether the worker is alive |
+| `GET /admin/v1/feed` | `admin:read` | Stored totals, feed positions, the build's state and how the last one ended |
+| `GET /admin/v1/jobs` | `admin:read` | The last build as a job run; earlier runs are not kept |
+| `POST /admin/v1/feed/rebuild` | `admin:write` | Queues a build now. 202 with `queued`, or `already_running` when one is queued or running |
 
 ## How matching works
 
@@ -141,7 +153,7 @@ uv run alembic upgrade head
 | `ENV` | `development` | `development`, `staging` or `production`. Outside development `DATABASE_URL` is required |
 | `LOG_LEVEL` | `INFO` | |
 | `DATABASE_URL` | empty | `postgresql+asyncpg://...` |
-| `REDIS_URL` | `redis://localhost:6379` | Worker only |
+| `REDIS_URL` | `redis://localhost:6379` | The worker and the admin routes |
 | `ARQ_QUEUE_NAME` | `arq:intelligence` | Must not be empty or arq's shared `arq:queue` |
 | `SERVICE_AUTH_TRUSTED_ISSUERS` | empty | JSON list of public keys allowed to call this service; empty means 503 |
 | `INTELLIGENCE_CALLERS` | `[]` (example sets `["inroad-api"]`) | Callers allowed on `/v1` |
@@ -160,6 +172,7 @@ Two key pairs are involved:
   `introlee-api`'s `scripts/generate_service_keypair.py`; put its public key entry
   in this service's `SERVICE_AUTH_TRUSTED_ISSUERS`, e.g.
   `[{"issuer": "inroad-api", "subjects": ["inroad-api"], "keys": {"<kid>": "<public key>"}}]`.
+  For the admin panel, append the same kind of entry for `inroad-admin`.
   No script here mints a token by hand; tests build theirs in
   `tests/support/service_tokens.py`.
 - **Calls to sourcing.** Run `uv run python scripts/generate_service_keypair.py`.
@@ -213,7 +226,8 @@ app/opportunities/   sourcing's signal feed: client, ingest, stored copies
 app/matching/        scoring and fit rules, caps, matches and feedback
 app/ratings/         rated roles and the preferences learned from them
 app/queries/         runs a catalog query's filters for a user, ranked by profile and preferences
-app/jobs/            the arq worker and its cron
+app/admin_panel/     what the admin panel reads and runs here
+app/jobs/            the arq worker, its cron and the note of the last build
 alembic/versions/    migrations, `intel` schema only
 scripts/             key pair generator, malware-scan hooks
 tests/support/       token, factory and fake-sourcing helpers

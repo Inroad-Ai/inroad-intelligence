@@ -6,8 +6,9 @@ everything it writes is safe to repeat."""
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from arq import cron
@@ -17,6 +18,7 @@ from app.core.database import SessionFactory, async_session_factory
 from app.core.logging import exception_fields
 from app.core.security.service_tokens import ServiceTokenSigner
 from app.core.settings import settings
+from app.jobs import last_build
 from app.matching import service as matching
 from app.opportunities.client import SourcingFeedClient, SourcingFeedError
 from app.opportunities.service import ingest
@@ -32,6 +34,32 @@ _sessions: SessionFactory = async_session_factory
 
 
 async def ingest_and_match(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Runs one build and notes how it ended for the admin panel."""
+    started_at = datetime.now(UTC)
+    report: dict[str, Any] = {}
+    error: str | None = None
+    try:
+        report = await _build()
+        return report
+    except (Exception, asyncio.CancelledError) as exc:  # cancelled: timeout or shutdown
+        error = type(exc).__name__
+        raise
+    finally:
+        if "redis" in ctx:
+            await last_build.save(
+                ctx["redis"],
+                last_build.LastBuild(
+                    success=error is None,
+                    started_at=started_at,
+                    finished_at=datetime.now(UTC),
+                    job_try=ctx.get("job_try", 1),
+                    report=report,
+                    error=error,
+                ),
+            )
+
+
+async def _build() -> dict[str, Any]:
     if not settings.opportunity_matching_enabled:
         logger.info("intel.matching_disabled")
         return {"enabled": False}

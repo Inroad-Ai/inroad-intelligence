@@ -22,3 +22,5 @@ class WorkerSettings:
     on_startup = _on_startup
     redis_settings = RedisSettings.from_dsn(settings.redis_url)
     queue_name = settings.arq_queue_name
+    # arq's default is an hour, so a dead worker would look alive that long.
+    health_check_interval = 60
