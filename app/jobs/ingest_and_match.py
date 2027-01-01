@@ -81,6 +81,7 @@ async def _build() -> dict[str, Any]:
     try:
         report["backfilled"] = await matching.backfill(_sessions)
     except Exception as exc:  # noqa: BLE001 - logged safely; the next run retries
+        report["backfill_error"] = type(exc).__name__
         logger.error("intel.backfill_failed", extra={"extra_fields": exception_fields(exc)})
     logger.info("intel.ingest_and_match", extra={"extra_fields": report})
     return report

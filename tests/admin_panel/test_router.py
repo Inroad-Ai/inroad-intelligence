@@ -176,7 +176,7 @@ async def test_rebuild_queues_what_the_cron_queues(api_client, redis):
     response = await api_client.post("/admin/v1/feed/rebuild", headers=WRITE)
     assert (response.status_code, response.json()) == (202, {"state": "queued"})
     (cron,) = WorkerSettings.cron_jobs
-    assert redis.enqueued == [(cron.name, cron.job_id, WorkerSettings.queue_name)]
+    assert redis.enqueued == [(cron.name, JOB_ID, WorkerSettings.queue_name)]
 
     again = await api_client.post("/admin/v1/feed/rebuild", headers=WRITE)
     assert again.json() == {"state": "already_running"}

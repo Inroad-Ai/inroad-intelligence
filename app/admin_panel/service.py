@@ -40,6 +40,11 @@ _NO_ID = UUID(int=0)
 
 
 async def _job_state(redis: ArqRedis) -> JobState:
+    # Scheduled ticks use unique ids; the ownership lease covers manual and cron builds.
+    if await redis.exists(
+        f"scheduled:inroad-intelligence:{settings.arq_queue_name}:cron:ingest_and_match:lock"
+    ):
+        return "running"
     # The job key lives until the job ends. arq keeps a cron's in-progress key
     # for a minute longer, so that key alone does not mean running.
     if not await redis.exists(f"{job_key_prefix}{JOB_ID}"):
@@ -134,9 +139,9 @@ async def rebuild(redis: ArqRedis) -> Literal["queued", "already_running"]:
     # arq keeps the result of a job it gave up on for an hour, and refuses the
     # same id until then. Clear it so the build can queue.
     await redis.delete(f"{result_key_prefix}{JOB_ID}")
-    # Queued exactly as the cron does it: same id, so arq holds one at a time,
-    # and same function, so it gets the cron's timeout and leaves no result
-    # behind to block the next scheduled run.
+    # Manual requests keep one queue id to coalesce repeated clicks. The
+    # scheduled coroutine also takes the shared ownership lease, so it cannot
+    # overlap a scheduled tick whose id includes its due timestamp.
     job = await redis.enqueue_job(
         cron_job().name, _job_id=JOB_ID, _queue_name=settings.arq_queue_name
     )
