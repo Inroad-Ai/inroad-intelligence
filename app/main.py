@@ -10,9 +10,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.admin.router import router as admin_router
 from app.core.database import engine
 from app.core.errors import AppError, error_body
 from app.core.logging import RequestLoggingMiddleware, configure_logging, exception_fields
+from app.core.redis import shutdown_redis_pool, startup_redis_pool
 from app.core.security.service_auth import install_service_auth
 from app.core.security.service_auth_keys import build_binding
 from app.core.settings import settings
@@ -29,8 +31,10 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
     install_service_auth(build_binding(settings.service_auth_trusted_issuers))
+    await startup_redis_pool()
     yield
     install_service_auth(None)
+    await shutdown_redis_pool()
     await engine.dispose()
 
 
@@ -43,6 +47,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(RequestLoggingMiddleware)
     app.include_router(health_router)
+    app.include_router(admin_router)
     app.include_router(profiles_router)
     app.include_router(matching_router)
     app.include_router(ratings_router)
