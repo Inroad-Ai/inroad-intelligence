@@ -1,14 +1,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/introlee-logo-dark.png">
-    <img alt="IntroLee" src=".github/assets/introlee-logo-light.png" height="56">
+    <img alt="Introlee" src=".github/assets/introlee-logo-light.png" height="56">
   </picture>
 </p>
 
 <h3 align="center">introlee-intelligence</h3>
 
 <p align="center">
-  IntroLee's matching service: public company signals scored against opted-in profiles.
+  Introlee's matching service: public company signals scored against opted-in profiles.
 </p>
 
 <p align="center">
@@ -26,11 +26,11 @@
 </p>
 
 
-IntroLee's matching service. It reads public company signals from
+Introlee's matching service. It reads public company signals from
 `introlee-sourcing`, scores each new one against every opted-in user's profile
 snapshot, and keeps the best as matches with reasons a person can check.
 
-IntroLee is a platform for job seekers: you build a profile once, and it finds
+Introlee is a platform for job seekers: you build a profile once, and it finds
 companies that fit you, researches each one, and drafts the outreach. This
 repo decides which public opportunities are worth a user's attention.
 
@@ -255,9 +255,9 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-IntroLee is source-available, not open source. The code is licensed under the [Functional Source License, Version 1.1, Apache 2.0 Future License](LICENSE) (FSL-1.1-Apache-2.0). You may read, run, modify and contribute to it for any purpose except a Competing Use, meaning a commercial product or service that substitutes for IntroLee. Two years after each release, that release becomes available under Apache-2.0.
+Introlee is source-available, not open source. The code is licensed under the [Functional Source License, Version 1.1, Apache 2.0 Future License](LICENSE) (FSL-1.1-Apache-2.0). You may read, run, modify and contribute to it for any purpose except a Competing Use, meaning a commercial product or service that substitutes for Introlee. Two years after each release, that release becomes available under Apache-2.0.
 
-The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md). Dependency licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
+The Introlee name and logo are not covered by the license: see [TRADEMARKS.md](TRADEMARKS.md). Dependency licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Please read the [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
 
 ---
 
@@ -271,7 +271,7 @@ The IntroLee name and logo are not covered by the license: see [TRADEMARKS.md](T
 </p>
 
 <p align="center">
-  <strong>IntroLee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
+  <strong>Introlee is part of <a href="https://www.devweekends.com/dwosi">DWOSI</a>, the Dev Weekends Open Source Initiative.</strong><br>
   DWOSI is an initiative of <a href="https://devweekends.com/">Dev Weekends</a>. Free and open to every contributor.
 </p>
 

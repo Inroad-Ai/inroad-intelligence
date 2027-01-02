@@ -37,7 +37,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="IntroLee Intelligence",
+        title="Introlee Intelligence",
         description="Scores public opportunities against opted-in users' profiles.",
         version="0.1.0",
         lifespan=lifespan,
