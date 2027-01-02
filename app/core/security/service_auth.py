@@ -42,6 +42,9 @@ class ServiceScope(StrEnum):
     RATINGS_WRITE = "ratings:write"
     PREFERENCES_READ = "preferences:read"
     QUERIES_READ = "queries:read"
+    # The admin panel (app/admin_panel/), granted to inroad-admin only.
+    ADMIN_READ = "admin:read"
+    ADMIN_WRITE = "admin:write"
 
 
 class InvalidServiceTokenError(Exception):

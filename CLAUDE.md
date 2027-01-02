@@ -1,6 +1,6 @@
 # introlee-intelligence
 
-The matching service of IntroLee. It reads public company signals from
+The matching service of Introlee. It reads public company signals from
 `introlee-sourcing`, scores them against the profile snapshots of opted-in users
 with deterministic rules, and keeps the best as matches with reasons a person
 can check. It also learns plain counted preferences from ratings, and ranks
@@ -249,7 +249,7 @@ Dependencies:
   changed, why, and how you tested it. Reply to every review comment, push
   fixes as new commits, and do not force-push after review starts.
 - CI must be green. Never use `--no-verify`. Never force-push a shared branch.
-- Shared rules for every IntroLee repo are in `introlee-api`'s `CONTRIBUTING.md`.
+- Shared rules for every Introlee repo are in `introlee-api`'s `CONTRIBUTING.md`.
 
 ## Documentation
 
